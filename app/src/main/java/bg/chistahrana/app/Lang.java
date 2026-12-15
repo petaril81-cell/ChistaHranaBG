@@ -105,7 +105,6 @@ final class Lang {
         ENGLISH.put("Прочети снимката от базата", "Read the photo from the database");
         ENGLISH.put("Или напиши съставките тук", "Or type the ingredients here");
         ENGLISH.put("2. На 100 г или 100 мл", "2. Per 100 g or 100 ml");
-        ENGLISH.put("Препиши числата от таблицата на опаковката. Без тях ще видиш рисковите съставки, но не и оценка.", "Copy the numbers from the table on the package. Without them you will see risky ingredients but no score.");
         ENGLISH.put("Наситени мазнини, г", "Saturated fat, g");
         ENGLISH.put("Захари, г", "Sugars, g");
         ENGLISH.put("Сол, г", "Salt, g");
@@ -152,10 +151,7 @@ final class Lang {
         ENGLISH.put("Завърти", "Rotate");
         ENGLISH.put("Завърти снимката, докато текстът застане изправен. После остави в рамката само съставките.", "Rotate the photo until the text is upright. Then keep only the ingredients in the frame.");
         ENGLISH.put("Снимката не е достатъчно ясна и текстът би бил грешен. Снимай пак на фокус или използвай Google Lens: ", "The photo is not clear enough and the text would be wrong. Take it again in focus or use Google Lens: ");
-        ENGLISH.put("избери текста, копирай го, върни се тук и натисни „Постави текста“.", "select the text, copy it, come back here, and tap “Paste text”.");
-        ENGLISH.put("Отвори в Google Lens", "Open in Google Lens");
         ENGLISH.put("Постави текста", "Paste text");
-        ENGLISH.put("Няма копиран текст. Първо го копирай от Google Lens.", "No copied text. Copy it from Google Lens first.");
         ENGLISH.put("Баркод или име на продукт", "Barcode or product name");
         ENGLISH.put("Сканирай баркод или потърси продукт по име от цял свят. Ще видиш оценка, хранителни стойности, ", "Scan a barcode or search products worldwide by name. You will see a score, nutrition facts, ");
         ENGLISH.put(" го няма в Open Food Facts и USDA. ", " is not in Open Food Facts or USDA. ");
@@ -169,5 +165,15 @@ final class Lang {
         ENGLISH.put("Опитай с по-кратко име или с латински букви.", "Try a shorter name or Latin letters.");
         ENGLISH.put("Намерени продукти", "Products found");
         ENGLISH.put("Избери продукт от световната база.", "Choose a product from the world database.");
+        ENGLISH.put("≈ Липсващите стойности са изчислени приблизително от съставките. За точна оценка въведи числата от опаковката.", "≈ Missing values are estimated from the ingredients. For an exact score, enter the numbers from the package.");
+        ENGLISH.put("Намери съставките без снимка", "Find the ingredients without a photo");
+        ENGLISH.put("1. Отвори търсенето.\n2. Копирай съставките от сайт на магазин или производител.\n3. Върни се и ги постави.", "1. Open the search.\n2. Copy the ingredients from a store or maker website.\n3. Come back and paste them.");
+        ENGLISH.put("Търси в интернет", "Search the web");
+        ENGLISH.put("Постави съставки", "Paste ingredients");
+        ENGLISH.put("Google Lens (най-точно)", "Google Lens (most accurate)");
+        ENGLISH.put("В Google Lens избери текста и го копирай. После се върни тук и натисни „Постави текста“.", "In Google Lens, select the text and copy it. Then come back here and tap “Paste text”.");
+        ENGLISH.put("Няма копиран текст. Първо копирай съставките от Google Lens или от сайт.", "No copied text. First copy the ingredients from Google Lens or a website.");
+        ENGLISH.put("По желание препиши числата от опаковката за точна оценка. Без тях приложението ги изчислява приблизително от съставките.", "Optionally copy the numbers from the package for an exact score. Without them the app estimates them from the ingredients.");
+        ENGLISH.put("снимай отново и избери „Google Lens“.", "take the photo again and choose “Google Lens”.");
     }
 }
