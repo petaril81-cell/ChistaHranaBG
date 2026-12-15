@@ -169,8 +169,8 @@ public class MainActivity extends Activity {
         manual.setOrientation(LinearLayout.HORIZONTAL);
         manual.setGravity(Gravity.CENTER_VERTICAL);
         search = new EditText(this);
-        search.setHint(Lang.t("Или въведи баркод"));
-        search.setInputType(InputType.TYPE_CLASS_NUMBER);
+        search.setHint(Lang.t("Баркод или име на продукт"));
+        search.setInputType(InputType.TYPE_CLASS_TEXT);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setSingleLine(true);
         search.setTextColor(TEXT);
@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
 
         results = column();
         content.addView(results);
-        message(Lang.t("Как работи"), Lang.t("Сканирай баркода на продукт, за да видиш оценка, хранителни стойности, ")
+        message(Lang.t("Как работи"), Lang.t("Сканирай баркод или потърси продукт по име от цял свят. Ще видиш оценка, хранителни стойности, ")
                 + Lang.t("добавки, алергени и съставки на български."));
 
         page.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -229,6 +229,10 @@ public class MainActivity extends Activity {
         final int id = ++requestId;
         closeTranslator();
         results.removeAllViews();
+        if (!barcode.isEmpty() && !barcode.matches("[\\d ]+")) {
+            searchByName(id, barcode);
+            return;
+        }
         if (!barcode.matches("\\d{8,14}")) {
             message(Lang.t("Невалиден баркод"), Lang.t("Баркодът трябва да съдържа между 8 и 14 цифри."));
             return;
@@ -242,14 +246,14 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 byte[] body = download("https://world.openfoodfacts.org/api/v2/product/" + barcode
-                        + ".json?fields=" + FIELDS);
+                        + ".json?product_type=all&fields=" + FIELDS);
                 JSONObject data = body == null ? null : new JSONObject(new String(body, StandardCharsets.UTF_8));
                 JSONObject product = Usda.complete(barcode,
                         data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product"));
                 onScreen(id, () -> {
                     if (product == null && LabelForm.saved(this, barcode) == null && !form.waitingForPhoto()) {
-                        LinearLayout card = message(Lang.t("Продуктът не е намерен"), Lang.t("Баркод ") + barcode + Lang.t(" го няма в Open Food Facts. ")
-                                + Lang.t("Можеш да добавиш данните от опаковката."));
+                        LinearLayout card = message(Lang.t("Продуктът не е намерен"), Lang.t("Баркод ") + barcode + Lang.t(" го няма в Open Food Facts и USDA. ")
+                                + Lang.t("Потърси продукта по име в полето горе. Само ако и така го няма, добави данните от опаковката."));
                         addLabelButton(card, Lang.t("Добави от етикета"), null);
                     } else {
                         showProduct(id, product == null ? new JSONObject() : product);
@@ -270,7 +274,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "PureFood/2.0 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/2.1 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -310,9 +314,8 @@ public class MainActivity extends Activity {
         showTitle(id, p);
         Score score = score(p);
         if (score.missing.size() == 4 && score.harmful.isEmpty()) {
-            LinearLayout card = message(Lang.t("Още няма данни за този продукт"), Lang.t("В базата има само име или снимка. Вземи опаковката и добави ")
-                    + Lang.t("съставките и таблицата, за да видиш оценката и рисковите съставки."));
-            addLabelButton(card, Lang.t("Добави от етикета"), p);
+            message(Lang.t("В базите има само името"), Lang.t("Баркодът е разпознат, но никой още не е въвел съставките му в Open Food Facts и USDA."));
+            showSimilar(id, p);
             return;
         }
         showScore(score, p);
@@ -332,8 +335,65 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Друга разфасовка или сходен продукт с въведени данни; отваря се само по избор на потребителя. */
+    private void showSimilar(int id, JSONObject p) {
+        LinearLayout place = column();
+        results.addView(place);
+        LinearLayout last = card(results);
+        last.addView(text(Lang.t("Няма подходящ продукт? Остава етикетът на опаковката."), 14, MUTED, false));
+        addLabelButton(last, Lang.t("Добави от етикета"), p);
+        String name = string(p, "product_name");
+        if (name.isEmpty()) return;
+        new Thread(() -> {
+            try {
+                List<ProductSearch.Hit> hits = ProductSearch.find(name, currentBarcode, true);
+                runOnUiThread(() -> {
+                    if (id == requestId && !hits.isEmpty()) listHits(place, Lang.t("Сходни продукти с данни"),
+                            Lang.t("Провери дали е същият продукт: рецептата може да е различна."), hits);
+                });
+            } catch (Exception ignored) {
+                // Без подсказки основният резултат остава.
+            }
+        }).start();
+    }
+
+    private void searchByName(int id, String words) {
+        currentBarcode = "";
+        message(Lang.t("Търся…"), words);
+        new Thread(() -> {
+            try {
+                List<ProductSearch.Hit> hits = ProductSearch.find(words, "", false);
+                onScreen(id, () -> {
+                    if (hits.isEmpty()) message(Lang.t("Продуктът не е намерен"), Lang.t("Опитай с по-кратко име или с латински букви."));
+                    else listHits(results, Lang.t("Намерени продукти"), Lang.t("Избери продукт от световната база."), hits);
+                });
+            } catch (Exception e) {
+                onScreen(id, () -> message(Lang.t("Няма връзка с базата"), Lang.t("Провери интернет връзката и опитай отново.")));
+            }
+        }).start();
+    }
+
+    private void listHits(LinearLayout parent, String title, String note, List<ProductSearch.Hit> hits) {
+        LinearLayout card = card(parent);
+        card.addView(heading(title));
+        card.addView(text(note, 14, MUTED, false));
+        for (ProductSearch.Hit hit : hits) {
+            Button open = button(hit.name + (hit.brand.isEmpty() ? "" : "\n" + hit.brand), Color.rgb(226, 240, 232), TEXT);
+            open.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            open.setMinHeight(dp(52));
+            open.setPadding(dp(14), dp(8), dp(14), dp(8));
+            open.setOnClickListener(v -> {
+                search.setText(hit.code);
+                loadProduct(hit.code);
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.topMargin = dp(8);
+            card.addView(open, params);
+        }
+    }
+
     private void addLabelButton(LinearLayout card, String label, JSONObject p) {
-        Button add = button(label, GREEN, Color.WHITE);
+        Button add = button(label, Color.rgb(226, 240, 232), GREEN);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
         params.topMargin = dp(12);
         add.setOnClickListener(v -> form.open(results, currentBarcode, p));
@@ -716,7 +776,7 @@ public class MainActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private LinearLayout column() {
+    LinearLayout column() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         return layout;
