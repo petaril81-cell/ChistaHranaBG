@@ -41,7 +41,7 @@ final class Score {
 
     Score(List<String> additives, List<String> analysis, String ingredients, int nova,
           double sugars, String sugarLevel, double saturated, String saturatedLevel, double salt, String saltLevel) {
-        TreeSet<Integer> numbers = new TreeSet<>();
+        TreeSet<Integer> numbers = LabelText.codes(ingredients);
         Pattern code = Pattern.compile("^en:e(\\d{3,4})");
         for (String tag : additives) {
             Matcher matcher = code.matcher(tag);
@@ -59,7 +59,7 @@ final class Score {
         group(numbers, 7, "Аспартам", "IARC го определя като „възможно канцерогенен“ при ограничени доказателства. "
                 + "СЗО го приема за безопасен до 40 мг на кг тегло дневно.", 951, 962);
 
-        String text = ingredients.toLowerCase(Locale.ROOT);
+        String text = LabelText.positive(ingredients);
         if (Pattern.compile("partially hydrogenated|частично хидрогениран").matcher(text).find()) {
             add(harmful, "Частично хидрогенирани мазнини", "Източник на трансмазнини, които повишават риска от сърдечни болести.", 30);
         }
