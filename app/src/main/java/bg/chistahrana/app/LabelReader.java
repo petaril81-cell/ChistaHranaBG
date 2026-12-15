@@ -26,26 +26,73 @@ final class LabelReader {
 
     private LabelReader() { }
 
-    static synchronized String read(Context context, Bitmap photo, Rect area) throws Exception {
+    static final class Result {
+        final String text;
+        /** Средна сигурност 0–100. Под 70 текстът обикновено е безсмислица. */
+        final int confidence;
+
+        Result(String text, int confidence) {
+            this.text = text;
+            this.confidence = confidence;
+        }
+    }
+
+    static synchronized Result read(Context context, Bitmap photo, Rect area) throws Exception {
         File root = new File(context.getFilesDir(), "ocr");
         prepareLanguage(new File(root, "tessdata"), "bul", BULGARIAN_SHA256);
         prepareLanguage(new File(root, "tessdata"), "eng", ENGLISH_SHA256);
-        Bitmap bitmap = crop(photo, area);
+        Bitmap bitmap = crop(photo, area, MAX_TEXT_SIDE);
         TessBaseAPI tesseract = new TessBaseAPI();
         try {
             if (!tesseract.init(root.getAbsolutePath(), "bul+eng")) throw new IOException("OCR init");
             tesseract.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
-            tesseract.setImage(bitmap);
-            String text = tesseract.getUTF8Text();
-            return text == null ? "" : text;
+            Result best = recognize(tesseract, bitmap);
+            if (best.confidence >= 80) return best;
+            best = better(best, recognize(tesseract, enhance(crop(photo, area, 1300))));
+            if (best.confidence >= 65) return best;
+            // Текстът може да е завъртян: пробва се в останалите посоки.
+            Bitmap small = crop(photo, area, 1300);
+            for (int degrees = 90; degrees < 360; degrees += 90) {
+                Result turned = recognize(tesseract, rotate(small, degrees));
+                if (turned.confidence > best.confidence + 10) {
+                    best = better(turned, recognize(tesseract, rotate(bitmap, degrees)));
+                }
+                if (best.confidence >= 80) return best;
+            }
+            return best;
         } finally {
             tesseract.recycle();
             if (bitmap != photo) bitmap.recycle();
         }
     }
 
-    private static Bitmap crop(Bitmap photo, Rect area) {
-        float scale = Math.min(1f, MAX_TEXT_SIDE / (float) Math.max(area.width(), area.height()));
+    private static Result recognize(TessBaseAPI tesseract, Bitmap bitmap) {
+        tesseract.setImage(bitmap);
+        String text = tesseract.getUTF8Text();
+        boolean empty = text == null || text.trim().length() < 20;
+        return new Result(text == null ? "" : text, empty ? 0 : tesseract.meanConfidence());
+    }
+
+    private static Result better(Result first, Result second) {
+        return second.confidence > first.confidence ? second : first;
+    }
+
+    private static Bitmap enhance(Bitmap bitmap) {
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int[] pixels = new int[width * height];
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+        return Bitmap.createBitmap(Enhance.apply(pixels, width, height), width, height, Bitmap.Config.ARGB_8888);
+    }
+
+    static Bitmap rotate(Bitmap bitmap, int degrees) {
+        Matrix matrix = new Matrix();
+        matrix.postRotate(degrees);
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+    }
+
+    static Bitmap crop(Bitmap photo, Rect area, int side) {
+        float scale = Math.min(1f, side / (float) Math.max(area.width(), area.height()));
         Matrix matrix = new Matrix();
         matrix.postScale(scale, scale);
         return Bitmap.createBitmap(photo, area.left, area.top, area.width(), area.height(), matrix, true);
@@ -83,9 +130,6 @@ final class LabelReader {
         int degrees = orientation == ExifInterface.ORIENTATION_ROTATE_90 ? 90
                 : orientation == ExifInterface.ORIENTATION_ROTATE_180 ? 180
                 : orientation == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0;
-        if (degrees == 0) return bitmap;
-        Matrix matrix = new Matrix();
-        matrix.postRotate(degrees);
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+        return degrees == 0 ? bitmap : rotate(bitmap, degrees);
     }
 }
