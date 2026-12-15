@@ -52,11 +52,12 @@ public class MainActivity extends Activity {
                 JSONArray additives=p.optJSONArray("additives_tags"); int count=additives==null?0:additives.length(); JSONObject nut=p.optJSONObject("nutriments"); if(nut==null)nut=new JSONObject();
                 double sugar=nut.optDouble("sugars_100g",0), salt=nut.optDouble("salt_100g",0), sat=nut.optDouble("saturated-fat_100g",0);
                 int score=100-Math.min(30,count*4)-(int)Math.min(25,sugar*2)-(int)Math.min(20,salt*20)-(int)Math.min(15,sat*2);
-                int nova=p.optInt("nova_group",0); if(nova==4)score-=10; score=Math.max(0,Math.min(100,score)); final int finalScore=score; final String output="ПРОДУКТ: "+name+(brand.isEmpty()?"":"\nПроизводител: "+brand)+"\n\nОЦЕНКА: "+score+" / 100\n"+grade(score)+"\n\nДобавки в базата: "+count+"\nЗахари: "+sugar+" g/100 g\nСол: "+salt+" g/100 g\nНаситени мазнини: "+sat+" g/100 g\nNOVA група: "+(nova==0?"няма данни":nova)+"\n\nСЪСТАВКИ:\n"+ingredients+"\n\nЗабележка: липсваща информация не означава, че продуктът е безопасен. Оценката е предварителна и използва наличните данни.";
-                runOnUiThread(() -> {result.setText(output); result.setTextColor(finalScore>=70?green:(finalScore>=40?Color.rgb(180,120,0):Color.RED));});
+                boolean noData=Double.isNaN(nut.optDouble("sugars_100g"))||Double.isNaN(nut.optDouble("salt_100g"))||Double.isNaN(nut.optDouble("saturated-fat_100g")); int nova=p.optInt("nova_group",0); if(nova==4)score-=10; score=Math.max(0,Math.min(100,score)); final int finalScore=score; final String output="ПРОДУКТ: "+name+(brand.isEmpty()?"":"\nПроизводител: "+brand)+"\n\nОЦЕНКА: "+(noData?"Недостатъчно данни":score+" / 100\n"+grade(score))+"\n\nДобавки в базата: "+count+"\nЗахари: "+val(nut,"sugars_100g")+"\nСол: "+val(nut,"salt_100g")+"\nНаситени мазнини: "+val(nut,"saturated-fat_100g")+"\nNOVA група: "+(nova==0?"няма данни":nova)+"\n\nСЪСТАВКИ:\n"+ingredients+"\n\nЗабележка: липсваща информация не означава, че продуктът е безопасен. Оценката е предварителна и използва наличните данни.";
+                runOnUiThread(() -> {result.setText(output); result.setTextColor(noData?dark:finalScore>=70?green:(finalScore>=40?Color.rgb(180,120,0):Color.RED));});
             } catch(Exception e){String msg="Не успях да намеря или заредя продукта. Провери баркода и интернет връзката.\n\n"+e.getMessage();runOnUiThread(()->result.setText(msg));}
             finally {if(c!=null)c.disconnect();}
         }).start();
     }
+    String val(JSONObject n,String k){double d=n.optDouble(k);return Double.isNaN(d)?"няма данни":d+" g/100 g";}
     String grade(int s){return s>=70?"По-добър профил според наличните данни":s>=40?"Обърни внимание на състава":"Неблагоприятен хранителен профил според наличните данни";}
 }
