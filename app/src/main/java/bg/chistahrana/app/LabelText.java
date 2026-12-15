@@ -18,10 +18,6 @@ final class LabelText {
 
     private LabelText() { }
 
-    static boolean cyrillic(String text) {
-        return text.replaceAll("[^\\p{IsCyrillic}]", "").length() > text.replaceAll("[^\\p{IsLatin}]", "").length();
-    }
-
     /** Маха изрази като "без палмово масло", за да не се отчетат като наличие. */
     static String positive(String text) {
         return text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\p{L})(?:без|no|without|free from) [^,.;()]*", " ");
@@ -36,38 +32,6 @@ final class LabelText {
             if (Pattern.compile(NAMES[i]).matcher(value).find()) codes.add(CODES[i]);
         }
         return codes;
-    }
-
-    /** Оставя само частта със съставките от целия разчетен етикет. */
-    static String ingredients(String recognized) {
-        String text = bulgarianLines(recognized).replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{Ll})", "").replaceAll("\\s+", " ").trim();
-        // Знакът % често се разчита като 96: "2596" вместо "25%".
-        text = text.replaceAll("(?<![eеEЕ]\\s)(?<![\\p{L}\\d.,-])(\\d{1,2}(?:[.,]\\d)?)\\s?96(?!\\d)", "$1%");
-        Matcher start = Pattern.compile("(?:съставки|ingredients)\\s*[:;.]?\\s*", FLAGS).matcher(text);
-        if (start.find()) text = text.substring(start.end());
-        Matcher end = Pattern.compile("(средни )?хранителн[аи] (информация|стойност)|да се съхранява|съхранявай|най-добър до|"
-                + "нетно|производител|произведено", FLAGS).matcher(text);
-        if (end.find() && end.start() > 20) text = text.substring(0, end.start());
-        return text.trim();
-    }
-
-    /** При етикет на няколко езика оставя редовете на кирилица. Ако почти няма такива, връща всичко. */
-    private static String bulgarianLines(String text) {
-        StringBuilder kept = new StringBuilder();
-        for (String line : text.split("\\n")) {
-            int cyrillic = line.replaceAll("[^\\p{IsCyrillic}]", "").length();
-            int latin = line.replaceAll("[^\\p{IsLatin}]", "").length();
-            if (cyrillic > latin) kept.append(line).append('\n');
-        }
-        return kept.length() >= 40 ? kept.toString() : text;
-    }
-
-    /** Число от полето, NaN при празно. Хвърля NumberFormatException при невъзможна стойност за 100 г. */
-    static double amount(String value) {
-        if (value.trim().isEmpty()) return Double.NaN;
-        double number = Double.parseDouble(value.trim().replace(',', '.'));
-        if (number < 0 || number > 100) throw new NumberFormatException();
-        return number;
     }
 
     /** Ниво по праговете „светофар“ за храни или за напитки. */
