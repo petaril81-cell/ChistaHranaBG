@@ -41,7 +41,6 @@ final class LabelForm {
     private EditText ingredients;
     private TextView status;
     private Button camera;
-    private LinearLayout lens;
     private boolean readWhenOpened;
 
     LabelForm(MainActivity screen, Bundle state) {
@@ -74,6 +73,7 @@ final class LabelForm {
             product.put(cyrillic ? "ingredients_text_bg" : "ingredients_text_en", text);
             product.put("lang", cyrillic ? "bg" : "en");
             product.remove("ingredients_analysis_tags");
+            product.remove("ingredients");
             product.remove("additives_tags_bg");
             product.remove("additives_tags_en");
             JSONArray additives = new JSONArray();
@@ -88,6 +88,7 @@ final class LabelForm {
             double amount = label.optDouble(key);
             if (Double.isNaN(amount)) continue;
             values.put(key + "_100g", amount);
+            values.remove(key + "_estimated");
             levels.put(key, LabelText.level(key, amount, label.optBoolean("drink")));
         }
         product.put("nutriments", values);
@@ -107,6 +108,9 @@ final class LabelForm {
         camera = screen.button(Lang.t("Снимай съставките"), MainActivity.GREEN, Color.WHITE);
         camera.setOnClickListener(v -> takePhoto());
         addButton(card, camera);
+        Button paste = screen.button(Lang.t("Постави текста"), Color.rgb(226, 240, 232), MainActivity.GREEN);
+        paste.setOnClickListener(v -> paste());
+        addButton(card, paste);
         String stored = product == null ? "" : MainActivity.string(product, "image_ingredients_url");
         if (stored.startsWith("https://")) {
             Button database = screen.button(Lang.t("Прочети снимката от базата"), Color.rgb(226, 240, 232), MainActivity.GREEN);
@@ -116,8 +120,6 @@ final class LabelForm {
         status = screen.text("", 14, MainActivity.MUTED, false);
         status.setPadding(0, screen.dp(8), 0, 0);
         card.addView(status);
-        lens = screen.column();
-        card.addView(lens);
         ingredients = new EditText(screen);
         ingredients.setHint(Lang.t("Или напиши съставките тук"));
         ingredients.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -130,7 +132,7 @@ final class LabelForm {
 
         LinearLayout table = screen.card(results);
         table.addView(screen.heading(Lang.t("2. На 100 г или 100 мл")));
-        table.addView(screen.text(Lang.t("Препиши числата от таблицата на опаковката. Без тях ще видиш рисковите съставки, но не и оценка."),
+        table.addView(screen.text(Lang.t("По желание препиши числата от опаковката за точна оценка. Без тях приложението ги изчислява приблизително от съставките."),
                 14, MainActivity.MUTED, false));
         EditText saturated = number(table, Lang.t("Наситени мазнини, г"));
         EditText sugars = number(table, Lang.t("Захари, г"));
@@ -214,7 +216,7 @@ final class LabelForm {
 
     private static void fill(EditText field, JSONObject product, String key) {
         JSONObject values = product.optJSONObject("nutriments");
-        double value = values == null ? Double.NaN : values.optDouble(key);
+        double value = values == null || values.optBoolean(key.replace("_100g", "_estimated")) ? Double.NaN : values.optDouble(key);
         if (!Double.isNaN(value)) field.setText(MainActivity.number(value));
     }
 
@@ -296,47 +298,45 @@ final class LabelForm {
                     return;
                 }
                 message.setText("");
-                CropDialog.show(screen, bitmap, (photo, area) -> recognize(photo, area), () -> message.setText(Lang.t("Избери бутона, за да снимаш отново.")));
+                CropDialog.show(screen, bitmap, (photo, area, useLens) -> {
+                    if (useLens) openLens(photo, area);
+                    else recognize(photo, area);
+                }, () -> message.setText(Lang.t("Избери бутона, за да снимаш отново.")));
             });
         }).start();
     }
 
-    /** За трудни снимки: праща избраната част в Google Lens само ако потребителят натисне бутона. */
-    private void offerLens(Bitmap bitmap, Rect area) {
-        lens.removeAllViews();
-        Button open = screen.button(Lang.t("Отвори в Google Lens"), MainActivity.GREEN, Color.WHITE);
-        open.setOnClickListener(v -> {
-            File file = new File(photo().getParentFile(), "lens.jpg");
-            try (FileOutputStream out = new FileOutputStream(file)) {
-                LabelReader.crop(bitmap, area, 2600).compress(Bitmap.CompressFormat.JPEG, 92, out);
-            } catch (java.io.IOException e) {
-                status.setText(Lang.t("Снимката не можа да се отвори. Опитай отново."));
-                return;
-            }
-            Uri uri = FileProvider.getUriForFile(screen, screen.getPackageName() + ".photos", file);
-            Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri);
-            send.setClipData(ClipData.newRawUri("", uri));
-            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            try {
-                screen.startActivity(new Intent(send).setPackage("com.google.android.googlequicksearchbox"));
-            } catch (ActivityNotFoundException e) {
-                screen.startActivity(Intent.createChooser(send, "Google Lens"));
-            }
-        });
-        addButton(lens, open);
-        Button paste = screen.button(Lang.t("Постави текста"), Color.rgb(226, 240, 232), MainActivity.GREEN);
-        paste.setOnClickListener(v -> {
-            ClipboardManager clipboard = (ClipboardManager) screen.getSystemService(Context.CLIPBOARD_SERVICE);
-            ClipData clip = clipboard.getPrimaryClip();
-            CharSequence copied = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(screen);
-            if (copied == null || copied.length() < 10) {
-                status.setText(Lang.t("Няма копиран текст. Първо го копирай от Google Lens."));
-            } else {
-                ingredients.setText(LabelText.ingredients(copied.toString()));
-                status.setText(Lang.t("Готово. Сравни текста с опаковката, особено Е-номерата."));
-            }
-        });
-        addButton(lens, paste);
+    /** Праща избраната част в Google Lens само ако потребителят натисне бутона. */
+    private void openLens(Bitmap bitmap, Rect area) {
+        File file = new File(photo().getParentFile(), "lens.jpg");
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            LabelReader.crop(bitmap, area, 2600).compress(Bitmap.CompressFormat.JPEG, 92, out);
+        } catch (java.io.IOException e) {
+            status.setText(Lang.t("Снимката не можа да се отвори. Опитай отново."));
+            return;
+        }
+        status.setText(Lang.t("В Google Lens избери текста и го копирай. После се върни тук и натисни „Постави текста“."));
+        Uri uri = FileProvider.getUriForFile(screen, screen.getPackageName() + ".photos", file);
+        Intent send = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri);
+        send.setClipData(ClipData.newRawUri("", uri));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            screen.startActivity(new Intent(send).setPackage("com.google.android.googlequicksearchbox"));
+        } catch (ActivityNotFoundException e) {
+            screen.startActivity(Intent.createChooser(send, "Google Lens"));
+        }
+    }
+
+    private void paste() {
+        ClipboardManager clipboard = (ClipboardManager) screen.getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData clip = clipboard.getPrimaryClip();
+        CharSequence copied = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(screen);
+        if (copied == null || copied.length() < 10) {
+            status.setText(Lang.t("Няма копиран текст. Първо копирай съставките от Google Lens или от сайт."));
+        } else {
+            ingredients.setText(LabelText.ingredients(copied.toString()));
+            status.setText(Lang.t("Готово. Сравни текста с опаковката, особено Е-номерата."));
+        }
     }
 
     private void recognize(Bitmap bitmap, Rect area) {
@@ -361,10 +361,8 @@ final class LabelForm {
                     message.setText(Lang.t("Снимката не можа да се разчете. Провери интернет връзката и опитай отново."));
                 } else if (text.length() < 10 || result.confidence < 70) {
                     message.setText(Lang.t("Снимката не е достатъчно ясна и текстът би бил грешен. Снимай пак на фокус или използвай Google Lens: ")
-                            + Lang.t("избери текста, копирай го, върни се тук и натисни „Постави текста“."));
-                    offerLens(bitmap, area);
+                            + Lang.t("снимай отново и избери „Google Lens“."));
                 } else {
-                    lens.removeAllViews();
                     target.setText(text);
                     message.setText(Lang.t("Готово. Сравни текста с опаковката, особено Е-номерата."));
                 }
