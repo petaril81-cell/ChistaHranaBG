@@ -47,36 +47,36 @@ final class Score {
             Matcher matcher = code.matcher(tag);
             if (matcher.find()) numbers.add(Integer.parseInt(matcher.group(1)));
         }
-        group(numbers, 40, "Титанов диоксид", "Забранен като добавка в храните в ЕС от 2022 г. EFSA не изключва увреждане на ДНК.", 171);
-        group(numbers, 20, "Нитрити", "Могат да образуват нитрозамини, някои от които причиняват рак.", 249, 250);
-        group(numbers, 15, "Нитрати", "Могат да се превърнат в нитрити и да образуват нитрозамини.", 251, 252);
-        group(numbers, 20, "Синтетични оцветители", "В ЕС етикетът трябва да предупреждава за възможен неблагоприятен ефект върху "
-                + "активността и вниманието при децата.", 102, 104, 110, 122, 124, 129);
-        group(numbers, 10, "Сулфити", "EFSA вижда възможен риск при висока консумация. Могат да предизвикат реакция при чувствителни хора.",
+        group(numbers, 40, Lang.t("Титанов диоксид"), Lang.t("Забранен като добавка в храните в ЕС от 2022 г. EFSA не изключва увреждане на ДНК."), 171);
+        group(numbers, 20, Lang.t("Нитрити"), Lang.t("Могат да образуват нитрозамини, някои от които причиняват рак."), 249, 250);
+        group(numbers, 15, Lang.t("Нитрати"), Lang.t("Могат да се превърнат в нитрити и да образуват нитрозамини."), 251, 252);
+        group(numbers, 20, Lang.t("Синтетични оцветители"), Lang.t("В ЕС етикетът трябва да предупреждава за възможен неблагоприятен ефект върху ")
+                + Lang.t("активността и вниманието при децата."), 102, 104, 110, 122, 124, 129);
+        group(numbers, 10, Lang.t("Сулфити"), Lang.t("EFSA вижда възможен риск при висока консумация. Могат да предизвикат реакция при чувствителни хора."),
                 220, 221, 222, 223, 224, 225, 226, 227, 228);
-        group(numbers, 7, "Фосфати", "Общият прием с храната може да надхвърли безопасното ниво, особено при деца. "
-                + "Рискови при бъбречно заболяване.", 338, 339, 340, 341, 343, 450, 451, 452);
-        group(numbers, 7, "Аспартам", "IARC го определя като „възможно канцерогенен“ при ограничени доказателства. "
-                + "СЗО го приема за безопасен до 40 мг на кг тегло дневно.", 951, 962);
+        group(numbers, 7, Lang.t("Фосфати"), Lang.t("Общият прием с храната може да надхвърли безопасното ниво, особено при деца. ")
+                + Lang.t("Рискови при бъбречно заболяване."), 338, 339, 340, 341, 343, 450, 451, 452);
+        group(numbers, 7, Lang.t("Аспартам"), Lang.t("IARC го определя като „възможно канцерогенен“ при ограничени доказателства. ")
+                + Lang.t("СЗО го приема за безопасен до 40 мг на кг тегло дневно."), 951, 962);
 
         String text = LabelText.positive(ingredients);
         if (Pattern.compile("partially hydrogenated|частично хидрогениран").matcher(text).find()) {
-            add(harmful, "Частично хидрогенирани мазнини", "Източник на трансмазнини, които повишават риска от сърдечни болести.", 30);
+            add(harmful, Lang.t("Частично хидрогенирани мазнини"), Lang.t("Източник на трансмазнини, които повишават риска от сърдечни болести."), 30);
         }
         boolean palm = analysis.contains("en:palm-oil");
         if (!palm && !analysis.contains("en:palm-oil-free")) {
-            palm = Pattern.compile("palm(?: kernel)? (?:oil|fat|stearin|olein)|палмов|палмоядков").matcher(text).find();
+            palm = Pattern.compile("(?<!hearts? of )\\bpalm\\b(?! sugar)|палмов|палмоядков").matcher(text).find();
         }
         if (palm) {
-            add(harmful, "Палмово масло", "Богато на наситени мазнини. При рафиниране може да се образуват вредни замърсители "
-                    + "(глицидилови естери).", 15);
+            add(harmful, Lang.t("Палмово масло"), Lang.t("Богато на наситени мазнини. При рафиниране може да се образуват вредни замърсители ")
+                    + Lang.t("(глицидилови естери)."), 15);
         }
 
-        nutrient("Захари", sugars, sugarLevel, 5, 22.5, 30);
-        nutrient("Наситени мазнини", saturated, saturatedLevel, 1.5, 5, 20);
-        nutrient("Сол", salt, saltLevel, 0.3, 1.5, 20);
-        if (nova == 4) add(other, "Ултрапреработена храна", "NOVA група 4", 10);
-        if (ingredients.isEmpty()) missing.add("съставки");
+        nutrient(Lang.t("Захари"), sugars, sugarLevel, 5, 22.5, 30);
+        nutrient(Lang.t("Наситени мазнини"), saturated, saturatedLevel, 1.5, 5, 20);
+        nutrient(Lang.t("Сол"), salt, saltLevel, 0.3, 1.5, 20);
+        if (nova == 4) add(other, Lang.t("Ултрапреработена храна"), Lang.t("NOVA група 4"), 10);
+        if (ingredients.isEmpty()) missing.add(Lang.t("съставки"));
         value = Math.max(0, value);
     }
 
@@ -97,8 +97,8 @@ final class Score {
             return;
         }
         if (level.isEmpty()) level = amount > high ? "high" : amount > low ? "moderate" : "low";
-        if (level.equals("high")) add(other, name, "високо съдържание", points);
-        if (level.equals("moderate")) add(other, name, "средно съдържание", points / 2);
+        if (level.equals("high")) add(other, name, Lang.t("високо съдържание"), points);
+        if (level.equals("moderate")) add(other, name, Lang.t("средно съдържание"), points / 2);
     }
 
     private void add(List<Item> list, String name, String reason, int points) {
