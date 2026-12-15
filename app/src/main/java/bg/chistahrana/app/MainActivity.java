@@ -34,6 +34,7 @@ import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -51,17 +52,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
-    private static final int GREEN = Color.rgb(31, 122, 77);
+    static final int GREEN = Color.rgb(31, 122, 77);
     private static final int BACKGROUND = Color.rgb(243, 246, 243);
-    private static final int TEXT = Color.rgb(28, 45, 38);
-    private static final int MUTED = Color.rgb(96, 110, 103);
+    static final int TEXT = Color.rgb(28, 45, 38);
+    static final int MUTED = Color.rgb(96, 110, 103);
     private static final int AMBER = Color.rgb(201, 130, 0);
-    private static final int RED = Color.rgb(200, 50, 40);
+    static final int RED = Color.rgb(200, 50, 40);
     private static final int GRAY = Color.rgb(150, 158, 153);
 
     private static final String FIELDS = "product_name,product_name_bg,brands,lang,ingredients_text,"
             + "ingredients_text_bg,ingredients_text_en,additives_tags,additives_tags_bg,allergens_tags,"
-            + "traces_tags,ingredients_analysis_tags,nova_group,nutriments,nutrient_levels,image_front_small_url";
+            + "traces_tags,ingredients_analysis_tags,nova_group,nutriments,nutrient_levels,image_front_small_url,image_ingredients_url";
 
     private static final Map<String, String> ALLERGENS = new HashMap<>();
     static {
@@ -86,11 +87,26 @@ public class MainActivity extends Activity {
     private Translator translator;
     /** Номер на последното търсене: закъснели отговори за стар продукт се пренебрегват. */
     private int requestId = 0;
+    private String currentBarcode = "";
+    private LabelForm form;
 
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        form = new LabelForm(this, state);
         buildScreen();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        form.save(state);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == LabelForm.CAMERA_PERMISSION) form.permissionResult(results.length > 0 && results[0] == 0);
     }
 
     @Override
@@ -177,6 +193,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == LabelForm.PHOTO_REQUEST) {
+            if (resultCode == RESULT_OK) form.photoTaken();
+            return;
+        }
         IntentResult scan = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (scan != null && scan.getContents() != null) {
             search.setText(scan.getContents());
@@ -186,7 +206,8 @@ public class MainActivity extends Activity {
 
     // ---------- Зареждане ----------
 
-    private void loadProduct(String barcode) {
+    void loadProduct(String barcode) {
+        currentBarcode = barcode;
         final int id = ++requestId;
         closeTranslator();
         results.removeAllViews();
@@ -207,27 +228,30 @@ public class MainActivity extends Activity {
                 JSONObject data = body == null ? null : new JSONObject(new String(body, StandardCharsets.UTF_8));
                 JSONObject product = data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product");
                 onScreen(id, () -> {
-                    if (product == null) {
-                        message("Продуктът не е намерен", "Баркод " + barcode + " го няма в Open Food Facts. "
-                                + "Базата се попълва от доброволци и част от българските продукти липсват.");
+                    if (product == null && LabelForm.saved(this, barcode) == null && !form.waitingForPhoto()) {
+                        LinearLayout card = message("Продуктът не е намерен", "Баркод " + barcode + " го няма в Open Food Facts. "
+                                + "Можеш да добавиш данните от опаковката.");
+                        addLabelButton(card, "Добави от етикета", null);
                     } else {
-                        showProduct(id, product);
+                        showProduct(id, product == null ? new JSONObject() : product);
                     }
                 });
             } catch (Exception e) {
-                onScreen(id, () -> message("Няма връзка с базата",
-                        "Провери интернет връзката и опитай отново."));
+                onScreen(id, () -> {
+                    if (LabelForm.saved(this, barcode) != null || form.waitingForPhoto()) showProduct(id, new JSONObject());
+                    else message("Няма връзка с базата", "Провери интернет връзката и опитай отново.");
+                });
             }
         }).start();
     }
 
     /** Връща съдържанието или null, ако сървърът отговори, че няма такъв запис. */
-    private static byte[] download(String address) throws IOException {
+    static byte[] download(String address) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         try {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "ChistaHranaBG/1.1 (Android)");
+            connection.setRequestProperty("User-Agent", "ChistaHranaBG/1.2 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -254,9 +278,25 @@ public class MainActivity extends Activity {
     // ---------- Резултат ----------
 
     private void showProduct(int id, JSONObject p) {
+        JSONObject label = LabelForm.saved(this, currentBarcode);
+        try {
+            if (label != null) LabelForm.apply(p, label);
+        } catch (JSONException e) {
+            // Показват се данните от базата.
+        }
+        if (form.waitingForPhoto()) {
+            form.open(results, currentBarcode, p);
+            return;
+        }
         showTitle(id, p);
         Score score = score(p);
-        showScore(score);
+        if (score.missing.size() == 4 && score.harmful.isEmpty()) {
+            LinearLayout card = message("Още няма данни за този продукт", "В базата има само име или снимка. Вземи опаковката и добави "
+                    + "съставките и таблицата, за да видиш оценката и рисковите съставки.");
+            addLabelButton(card, "Добави от етикета", p);
+            return;
+        }
+        showScore(score, p);
         showHarmful(score);
         showAllergens(p);
         showNutrients(p);
@@ -266,6 +306,14 @@ public class MainActivity extends Activity {
                 + "или остарели. При алергия винаги проверявай етикета. Информацията не е медицински съвет.", 12, MUTED, false);
         source.setPadding(dp(4), dp(16), dp(4), 0);
         results.addView(source);
+    }
+
+    private void addLabelButton(LinearLayout card, String label, JSONObject p) {
+        Button add = button(label, GREEN, Color.WHITE);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+        params.topMargin = dp(12);
+        add.setOnClickListener(v -> form.open(results, currentBarcode, p));
+        card.addView(add, params);
     }
 
     private void showTitle(int id, JSONObject p) {
@@ -297,7 +345,7 @@ public class MainActivity extends Activity {
         LinearLayout names = column();
         String name = string(p, "product_name_bg");
         if (name.isEmpty()) name = string(p, "product_name");
-        names.addView(text(name.isEmpty() ? "Продукт без име" : name, 20, TEXT, true));
+        names.addView(text(name.isEmpty() ? "Продукт " + currentBarcode : name, 20, TEXT, true));
         String brand = string(p, "brands");
         if (!brand.isEmpty()) names.addView(text(brand, 14, MUTED, false));
         card.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
@@ -323,12 +371,13 @@ public class MainActivity extends Activity {
         return items;
     }
 
-    private void showScore(Score score) {
+    private void showScore(Score score, JSONObject p) {
         LinearLayout card = card(results);
         card.addView(heading("Оценка"));
         if (!score.complete()) {
             card.addView(text("Недостатъчно данни", 22, GRAY, true));
             card.addView(text("Липсват: " + join(score.missing) + ". Без тях оценката би била подвеждаща.", 14, MUTED, false));
+            addLabelButton(card, "Добави от етикета", p);
             return;
         }
         // Продукт с рискова съставка никога не се показва в зелено.
@@ -367,6 +416,10 @@ public class MainActivity extends Activity {
         TextView note = text("Оценката е по собствена формула на приложението, а не официален стандарт.", 12, MUTED, false);
         note.setPadding(0, dp(8), 0, 0);
         card.addView(note);
+        if (p.optBoolean("from_label")) {
+            card.addView(text("Използвани са данни, въведени от теб от опаковката.", 12, MUTED, false));
+            addLabelButton(card, "Промени данните", p);
+        }
     }
 
     /** Отделен червен раздел само за рисковите съставки. */
@@ -600,11 +653,11 @@ public class MainActivity extends Activity {
 
     // ---------- Помощни ----------
 
-    private static String string(JSONObject object, String key) {
+    static String string(JSONObject object, String key) {
         return object.isNull(key) ? "" : object.optString(key, "").trim();
     }
 
-    private static String number(double value) {
+    static String number(double value) {
         String text = String.format(Locale.ROOT, "%.2f", value);
         return text.replaceFirst("\\.?0+$", "").replace('.', ',');
     }
@@ -613,13 +666,14 @@ public class MainActivity extends Activity {
         return String.join(", ", items);
     }
 
-    private void message(String title, String body) {
+    private LinearLayout message(String title, String body) {
         LinearLayout card = card(results);
         card.addView(heading(title));
         card.addView(text(body, 15, TEXT, false));
+        return card;
     }
 
-    private int dp(int value) {
+    int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
@@ -629,7 +683,7 @@ public class MainActivity extends Activity {
         return layout;
     }
 
-    private LinearLayout card(LinearLayout parent) {
+    LinearLayout card(LinearLayout parent) {
         LinearLayout card = column();
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
         card.setBackground(round(Color.WHITE, 16));
@@ -647,7 +701,7 @@ public class MainActivity extends Activity {
         return shape;
     }
 
-    private TextView text(String value, int size, int color, boolean bold) {
+    TextView text(String value, int size, int color, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
@@ -656,13 +710,13 @@ public class MainActivity extends Activity {
         return view;
     }
 
-    private TextView heading(String value) {
+    TextView heading(String value) {
         TextView view = text(value, 16, TEXT, true);
         view.setPadding(0, 0, 0, dp(8));
         return view;
     }
 
-    private Button button(String label, int background, int foreground) {
+    Button button(String label, int background, int foreground) {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
