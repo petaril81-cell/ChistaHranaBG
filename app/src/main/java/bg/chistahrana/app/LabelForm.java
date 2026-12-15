@@ -1,0 +1,297 @@
+package bg.chistahrana.app;
+
+import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.text.InputType;
+import android.text.method.DigitsKeyListener;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.core.content.FileProvider;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+
+/** Данни от опаковката: снимане, поправяне, запазване на телефона и добавяне към резултата. */
+final class LabelForm {
+    static final int PHOTO_REQUEST = 7101;
+    static final int CAMERA_PERMISSION = 7102;
+
+    private final MainActivity screen;
+    private String barcode = "";
+    private EditText ingredients;
+    private TextView status;
+    private Button camera;
+    private boolean readWhenOpened;
+
+    LabelForm(MainActivity screen, Bundle state) {
+        this.screen = screen;
+        if (state != null) barcode = state.getString("labelBarcode", "");
+    }
+
+    void save(Bundle state) {
+        state.putString("labelBarcode", barcode);
+    }
+
+    // ---------- Запазени данни ----------
+
+    static JSONObject saved(Context context, String barcode) {
+        String value = context.getSharedPreferences("labels", Context.MODE_PRIVATE).getString(barcode, null);
+        try {
+            return value == null ? null : new JSONObject(value);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** Добавя данните от етикета към продукта. Въведеното от потребителя е с предимство. */
+    static void apply(JSONObject product, JSONObject label) throws JSONException {
+        String text = label.optString("ingredients", "");
+        if (!text.isEmpty()) {
+            product.put("ingredients_text", text);
+            product.put("ingredients_text_bg", text);
+            product.remove("ingredients_text_en");
+            product.remove("ingredients_analysis_tags");
+            product.remove("additives_tags_bg");
+            JSONArray additives = new JSONArray();
+            for (int code : LabelText.codes(text)) additives.put("en:e" + code);
+            product.put("additives_tags", additives);
+        }
+        JSONObject values = product.optJSONObject("nutriments");
+        JSONObject levels = product.optJSONObject("nutrient_levels");
+        if (values == null) values = new JSONObject();
+        if (levels == null) levels = new JSONObject();
+        for (String key : new String[]{"sugars", "saturated-fat", "salt"}) {
+            double amount = label.optDouble(key);
+            if (Double.isNaN(amount)) continue;
+            values.put(key + "_100g", amount);
+            levels.put(key, LabelText.level(key, amount, label.optBoolean("drink")));
+        }
+        product.put("nutriments", values);
+        product.put("nutrient_levels", levels);
+        product.put("from_label", true);
+    }
+
+    // ---------- Форма ----------
+
+    void open(LinearLayout results, String code, JSONObject product) {
+        barcode = code;
+        results.removeAllViews();
+        LinearLayout card = screen.card(results);
+        card.addView(screen.heading("1. Съставки"));
+        card.addView(screen.text("Снимай само частта със съставките, отблизо и на светло. После провери текста и го поправи, ако има грешки.",
+                14, MainActivity.MUTED, false));
+        camera = screen.button("Снимай съставките", MainActivity.GREEN, Color.WHITE);
+        camera.setOnClickListener(v -> takePhoto());
+        addButton(card, camera);
+        String stored = product == null ? "" : MainActivity.string(product, "image_ingredients_url");
+        if (stored.startsWith("https://")) {
+            Button database = screen.button("Прочети снимката от базата", Color.rgb(226, 240, 232), MainActivity.GREEN);
+            database.setOnClickListener(v -> read(stored.replaceFirst("\\.400\\.jpg$", ".full.jpg")));
+            addButton(card, database);
+        }
+        status = screen.text("", 14, MainActivity.MUTED, false);
+        status.setPadding(0, screen.dp(8), 0, 0);
+        card.addView(status);
+        ingredients = new EditText(screen);
+        ingredients.setHint("Или напиши съставките тук");
+        ingredients.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        ingredients.setMinLines(4);
+        ingredients.setGravity(Gravity.TOP);
+        ingredients.setTextSize(15);
+        ingredients.setTextColor(MainActivity.TEXT);
+        ingredients.setHintTextColor(MainActivity.MUTED);
+        card.addView(ingredients);
+
+        LinearLayout table = screen.card(results);
+        table.addView(screen.heading("2. На 100 г или 100 мл"));
+        table.addView(screen.text("Препиши числата от таблицата на опаковката. Без тях ще видиш рисковите съставки, но не и оценка.",
+                14, MainActivity.MUTED, false));
+        EditText saturated = number(table, "Наситени мазнини, г");
+        EditText sugars = number(table, "Захари, г");
+        EditText salt = number(table, "Сол, г");
+        CheckBox drink = new CheckBox(screen);
+        drink.setText("Това е напитка");
+        drink.setTextSize(15);
+        drink.setTextColor(MainActivity.TEXT);
+        table.addView(drink);
+
+        if (product != null) {
+            String text = MainActivity.string(product, "ingredients_text_bg");
+            ingredients.setText(text.isEmpty() ? MainActivity.string(product, "ingredients_text") : text);
+            fill(saturated, product, "saturated-fat_100g");
+            fill(sugars, product, "sugars_100g");
+            fill(salt, product, "salt_100g");
+        }
+        JSONObject old = saved(screen, barcode);
+        if (old != null) drink.setChecked(old.optBoolean("drink"));
+
+        TextView error = screen.text("", 14, MainActivity.RED, true);
+        error.setPadding(screen.dp(4), screen.dp(8), 0, 0);
+        results.addView(error);
+        Button done = screen.button("Покажи резултата", MainActivity.GREEN, Color.WHITE);
+        done.setOnClickListener(v -> {
+            try {
+                JSONObject label = new JSONObject();
+                String text = ingredients.getText().toString().trim();
+                label.put("ingredients", text);
+                put(label, "saturated-fat", saturated);
+                put(label, "sugars", sugars);
+                put(label, "salt", salt);
+                label.put("drink", drink.isChecked());
+                if (text.isEmpty() && label.length() == 2) {
+                    error.setText("Добави съставките или поне едно число от таблицата.");
+                    return;
+                }
+                screen.getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(barcode, label.toString()).apply();
+                screen.loadProduct(barcode);
+            } catch (NumberFormatException e) {
+                error.setText("Провери числата: трябва да са между 0 и 100, например 12,5.");
+            } catch (JSONException e) {
+                error.setText("Данните не можаха да се запазят.");
+            }
+        });
+        addButton(results, done);
+        Button cancel = screen.button("Отказ", Color.rgb(226, 232, 228), MainActivity.TEXT);
+        cancel.setOnClickListener(v -> screen.loadProduct(barcode));
+        addButton(results, cancel);
+
+        if (readWhenOpened) {
+            readWhenOpened = false;
+            read(null);
+        }
+    }
+
+    boolean waitingForPhoto() {
+        return readWhenOpened;
+    }
+
+    private void addButton(LinearLayout parent, Button button) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, screen.dp(48));
+        params.topMargin = screen.dp(10);
+        parent.addView(button, params);
+    }
+
+    private EditText number(LinearLayout parent, String label) {
+        LinearLayout row = new LinearLayout(screen);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(screen.text(label, 15, MainActivity.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1));
+        EditText field = new EditText(screen);
+        field.setKeyListener(DigitsKeyListener.getInstance("0123456789.,"));
+        field.setSingleLine(true);
+        field.setGravity(Gravity.END);
+        field.setTextColor(MainActivity.TEXT);
+        field.setContentDescription(label);
+        row.addView(field, new LinearLayout.LayoutParams(screen.dp(100), -2));
+        parent.addView(row);
+        return field;
+    }
+
+    private static void fill(EditText field, JSONObject product, String key) {
+        JSONObject values = product.optJSONObject("nutriments");
+        double value = values == null ? Double.NaN : values.optDouble(key);
+        if (!Double.isNaN(value)) field.setText(MainActivity.number(value));
+    }
+
+    private static void put(JSONObject label, String key, EditText field) throws JSONException {
+        double value = LabelText.amount(field.getText().toString());
+        if (!Double.isNaN(value)) label.put(key, value);
+    }
+
+    // ---------- Снимка ----------
+
+    private File photo() {
+        File folder = new File(screen.getCacheDir(), "photos");
+        folder.mkdirs();
+        return new File(folder, "label.jpg");
+    }
+
+    void takePhoto() {
+        if (screen.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            screen.requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION);
+            return;
+        }
+        File file = photo();
+        file.delete();
+        Uri uri = FileProvider.getUriForFile(screen, screen.getPackageName() + ".photos", file);
+        Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri);
+        intent.setClipData(ClipData.newRawUri("", uri));
+        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            screen.startActivityForResult(intent, PHOTO_REQUEST);
+        } catch (ActivityNotFoundException e) {
+            status.setText("Не е намерено приложение за камера.");
+        }
+    }
+
+    void permissionResult(boolean granted) {
+        if (granted && status != null) takePhoto();
+        else if (status != null) status.setText("Без достъп до камерата можеш да напишеш съставките ръчно.");
+    }
+
+    void photoTaken() {
+        if (photo().length() == 0) return;
+        if (status != null) {
+            read(null);
+        } else if (!barcode.isEmpty()) {
+            // Телефонът е затворил приложението, докато камерата е била отворена.
+            readWhenOpened = true;
+            screen.loadProduct(barcode);
+        }
+    }
+
+    /** Разчита новата снимка или, ако е даден адрес, снимката от базата. */
+    private void read(String address) {
+        final EditText target = ingredients;
+        final TextView message = status;
+        final Button button = camera;
+        final Context context = screen.getApplicationContext();
+        final File file = photo();
+        button.setEnabled(false);
+        message.setText("Разчитам текста… Първия път се изтегля и български езиков файл (1,7 MB).");
+        new Thread(() -> {
+            String text = null;
+            try {
+                if (address != null) {
+                    byte[] data = MainActivity.download(address);
+                    if (data == null) throw new java.io.IOException("No photo");
+                    try (FileOutputStream out = new FileOutputStream(file)) {
+                        out.write(data);
+                    }
+                }
+                text = LabelText.ingredients(LabelReader.read(context, file));
+            } catch (Exception | OutOfMemoryError e) {
+                android.util.Log.w("ChistaHrana", "OCR", e);
+            }
+            file.delete();
+            final String result = text;
+            screen.runOnUiThread(() -> {
+                button.setEnabled(true);
+                if (result == null) {
+                    message.setText("Снимката не можа да се разчете. Провери интернет връзката и опитай отново.");
+                } else if (result.length() < 10) {
+                    message.setText("Не открих текст. Снимай по-отблизо, на светло и без отблясъци.");
+                } else {
+                    target.setText(result);
+                    message.setText("Готово. Сравни текста с опаковката, особено Е-номерата.");
+                }
+            });
+        }).start();
+    }
+}
