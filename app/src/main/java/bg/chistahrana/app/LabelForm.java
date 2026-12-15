@@ -6,7 +6,9 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
@@ -65,10 +67,13 @@ final class LabelForm {
         String text = label.optString("ingredients", "");
         if (!text.isEmpty()) {
             product.put("ingredients_text", text);
-            product.put("ingredients_text_bg", text);
-            product.remove("ingredients_text_en");
+            boolean cyrillic = LabelText.cyrillic(text);
+            product.remove(cyrillic ? "ingredients_text_en" : "ingredients_text_bg");
+            product.put(cyrillic ? "ingredients_text_bg" : "ingredients_text_en", text);
+            product.put("lang", cyrillic ? "bg" : "en");
             product.remove("ingredients_analysis_tags");
             product.remove("additives_tags_bg");
+            product.remove("additives_tags_en");
             JSONArray additives = new JSONArray();
             for (int code : LabelText.codes(text)) additives.put("en:e" + code);
             product.put("additives_tags", additives);
@@ -94,15 +99,15 @@ final class LabelForm {
         barcode = code;
         results.removeAllViews();
         LinearLayout card = screen.card(results);
-        card.addView(screen.heading("1. Съставки"));
-        card.addView(screen.text("Снимай само частта със съставките, отблизо и на светло. После провери текста и го поправи, ако има грешки.",
+        card.addView(screen.heading(Lang.t("1. Съставки")));
+        card.addView(screen.text(Lang.t("Снимай само частта със съставките, отблизо и на светло. После провери текста и го поправи, ако има грешки."),
                 14, MainActivity.MUTED, false));
-        camera = screen.button("Снимай съставките", MainActivity.GREEN, Color.WHITE);
+        camera = screen.button(Lang.t("Снимай съставките"), MainActivity.GREEN, Color.WHITE);
         camera.setOnClickListener(v -> takePhoto());
         addButton(card, camera);
         String stored = product == null ? "" : MainActivity.string(product, "image_ingredients_url");
         if (stored.startsWith("https://")) {
-            Button database = screen.button("Прочети снимката от базата", Color.rgb(226, 240, 232), MainActivity.GREEN);
+            Button database = screen.button(Lang.t("Прочети снимката от базата"), Color.rgb(226, 240, 232), MainActivity.GREEN);
             database.setOnClickListener(v -> read(stored.replaceFirst("\\.400\\.jpg$", ".full.jpg")));
             addButton(card, database);
         }
@@ -110,7 +115,7 @@ final class LabelForm {
         status.setPadding(0, screen.dp(8), 0, 0);
         card.addView(status);
         ingredients = new EditText(screen);
-        ingredients.setHint("Или напиши съставките тук");
+        ingredients.setHint(Lang.t("Или напиши съставките тук"));
         ingredients.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         ingredients.setMinLines(4);
         ingredients.setGravity(Gravity.TOP);
@@ -120,14 +125,14 @@ final class LabelForm {
         card.addView(ingredients);
 
         LinearLayout table = screen.card(results);
-        table.addView(screen.heading("2. На 100 г или 100 мл"));
-        table.addView(screen.text("Препиши числата от таблицата на опаковката. Без тях ще видиш рисковите съставки, но не и оценка.",
+        table.addView(screen.heading(Lang.t("2. На 100 г или 100 мл")));
+        table.addView(screen.text(Lang.t("Препиши числата от таблицата на опаковката. Без тях ще видиш рисковите съставки, но не и оценка."),
                 14, MainActivity.MUTED, false));
-        EditText saturated = number(table, "Наситени мазнини, г");
-        EditText sugars = number(table, "Захари, г");
-        EditText salt = number(table, "Сол, г");
+        EditText saturated = number(table, Lang.t("Наситени мазнини, г"));
+        EditText sugars = number(table, Lang.t("Захари, г"));
+        EditText salt = number(table, Lang.t("Сол, г"));
         CheckBox drink = new CheckBox(screen);
-        drink.setText("Това е напитка");
+        drink.setText(Lang.t("Това е напитка"));
         drink.setTextSize(15);
         drink.setTextColor(MainActivity.TEXT);
         table.addView(drink);
@@ -145,7 +150,7 @@ final class LabelForm {
         TextView error = screen.text("", 14, MainActivity.RED, true);
         error.setPadding(screen.dp(4), screen.dp(8), 0, 0);
         results.addView(error);
-        Button done = screen.button("Покажи резултата", MainActivity.GREEN, Color.WHITE);
+        Button done = screen.button(Lang.t("Покажи резултата"), MainActivity.GREEN, Color.WHITE);
         done.setOnClickListener(v -> {
             try {
                 JSONObject label = new JSONObject();
@@ -156,19 +161,19 @@ final class LabelForm {
                 put(label, "salt", salt);
                 label.put("drink", drink.isChecked());
                 if (text.isEmpty() && label.length() == 2) {
-                    error.setText("Добави съставките или поне едно число от таблицата.");
+                    error.setText(Lang.t("Добави съставките или поне едно число от таблицата."));
                     return;
                 }
                 screen.getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(barcode, label.toString()).apply();
                 screen.loadProduct(barcode);
             } catch (NumberFormatException e) {
-                error.setText("Провери числата: трябва да са между 0 и 100, например 12,5.");
+                error.setText(Lang.t("Провери числата: трябва да са между 0 и 100, например 12,5."));
             } catch (JSONException e) {
-                error.setText("Данните не можаха да се запазят.");
+                error.setText(Lang.t("Данните не можаха да се запазят."));
             }
         });
         addButton(results, done);
-        Button cancel = screen.button("Отказ", Color.rgb(226, 232, 228), MainActivity.TEXT);
+        Button cancel = screen.button(Lang.t("Отказ"), Color.rgb(226, 232, 228), MainActivity.TEXT);
         cancel.setOnClickListener(v -> screen.loadProduct(barcode));
         addButton(results, cancel);
 
@@ -236,13 +241,13 @@ final class LabelForm {
         try {
             screen.startActivityForResult(intent, PHOTO_REQUEST);
         } catch (ActivityNotFoundException e) {
-            status.setText("Не е намерено приложение за камера.");
+            status.setText(Lang.t("Не е намерено приложение за камера."));
         }
     }
 
     void permissionResult(boolean granted) {
         if (granted && status != null) takePhoto();
-        else if (status != null) status.setText("Без достъп до камерата можеш да напишеш съставките ръчно.");
+        else if (status != null) status.setText(Lang.t("Без достъп до камерата можеш да напишеш съставките ръчно."));
     }
 
     void photoTaken() {
@@ -256,17 +261,15 @@ final class LabelForm {
         }
     }
 
-    /** Разчита новата снимка или, ако е даден адрес, снимката от базата. */
+    /** Отваря новата снимка или, ако е даден адрес, снимката от базата, за да се избере частта със съставките. */
     private void read(String address) {
-        final EditText target = ingredients;
         final TextView message = status;
         final Button button = camera;
-        final Context context = screen.getApplicationContext();
         final File file = photo();
         button.setEnabled(false);
-        message.setText("Разчитам текста… Първия път се изтегля и български езиков файл (1,7 MB).");
+        message.setText(Lang.t("Отварям снимката…"));
         new Thread(() -> {
-            String text = null;
+            Bitmap loaded = null;
             try {
                 if (address != null) {
                     byte[] data = MainActivity.download(address);
@@ -275,21 +278,49 @@ final class LabelForm {
                         out.write(data);
                     }
                 }
-                text = LabelText.ingredients(LabelReader.read(context, file));
+                loaded = LabelReader.load(file);
+            } catch (Exception | OutOfMemoryError e) {
+                android.util.Log.w("ChistaHrana", "Photo", e);
+            }
+            file.delete();
+            final Bitmap bitmap = loaded;
+            screen.runOnUiThread(() -> {
+                if (screen.isFinishing()) return;
+                button.setEnabled(true);
+                if (bitmap == null) {
+                    message.setText(Lang.t("Снимката не можа да се отвори. Опитай отново."));
+                    return;
+                }
+                message.setText("");
+                CropDialog.show(screen, bitmap, area -> recognize(bitmap, area), () -> message.setText(Lang.t("Избери бутона, за да снимаш отново.")));
+            });
+        }).start();
+    }
+
+    private void recognize(Bitmap bitmap, Rect area) {
+        final EditText target = ingredients;
+        final TextView message = status;
+        final Button button = camera;
+        final Context context = screen.getApplicationContext();
+        button.setEnabled(false);
+        message.setText(Lang.t("Разчитам текста… Първия път се изтеглят и езикови файлове (6 MB)."));
+        new Thread(() -> {
+            String text = null;
+            try {
+                text = LabelText.ingredients(LabelReader.read(context, bitmap, area));
             } catch (Exception | OutOfMemoryError e) {
                 android.util.Log.w("ChistaHrana", "OCR", e);
             }
-            file.delete();
             final String result = text;
             screen.runOnUiThread(() -> {
                 button.setEnabled(true);
                 if (result == null) {
-                    message.setText("Снимката не можа да се разчете. Провери интернет връзката и опитай отново.");
+                    message.setText(Lang.t("Снимката не можа да се разчете. Провери интернет връзката и опитай отново."));
                 } else if (result.length() < 10) {
-                    message.setText("Не открих текст. Снимай по-отблизо, на светло и без отблясъци.");
+                    message.setText(Lang.t("Не открих текст. Снимай по-отблизо, на светло и без отблясъци."));
                 } else {
                     target.setText(result);
-                    message.setText("Готово. Сравни текста с опаковката, особено Е-номерата.");
+                    message.setText(Lang.t("Готово. Сравни текста с опаковката, особено Е-номерата."));
                 }
             });
         }).start();
