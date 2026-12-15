@@ -29,15 +29,7 @@ final class Score {
     final List<Item> harmful = new ArrayList<>();
     /** Останалите причини за отнети точки. */
     final List<Item> other = new ArrayList<>();
-    /** Липсващи данни, без които няма оценка. */
-    final List<String> missing = new ArrayList<>();
-    /** Е-номера на рисковите добавки, напр. 250. */
-    final TreeSet<Integer> harmfulNumbers = new TreeSet<>();
     int value = 100;
-
-    boolean complete() {
-        return missing.isEmpty();
-    }
 
     Score(List<String> additives, List<String> analysis, String ingredients, int nova,
           double sugars, String sugarLevel, double saturated, String saturatedLevel, double salt, String saltLevel) {
@@ -76,7 +68,6 @@ final class Score {
         nutrient(Lang.t("Наситени мазнини"), saturated, saturatedLevel, 1.5, 5, 20);
         nutrient(Lang.t("Сол"), salt, saltLevel, 0.3, 1.5, 20);
         if (nova == 4) add(other, Lang.t("Ултрапреработена храна"), Lang.t("NOVA група 4"), 10);
-        if (ingredients.isEmpty()) missing.add(Lang.t("съставки"));
         value = Math.max(0, value);
     }
 
@@ -85,17 +76,13 @@ final class Score {
         for (int number : codes) {
             if (!found.contains(number)) continue;
             label.append(label.length() == 0 ? "" : ", ").append('E').append(number);
-            harmfulNumbers.add(number);
         }
         if (label.length() > 0) add(harmful, name + " (" + label + ")", reason, points);
     }
 
     /** Нивото от Open Food Facts отчита и дали продуктът е напитка. Ако липсва, се ползват праговете за храни. */
     private void nutrient(String name, double amount, String level, double low, double high, int points) {
-        if (Double.isNaN(amount)) {
-            missing.add(name.toLowerCase(Locale.ROOT));
-            return;
-        }
+        if (Double.isNaN(amount)) return;
         if (level.isEmpty()) level = amount > high ? "high" : amount > low ? "moderate" : "low";
         if (level.equals("high")) add(other, name, Lang.t("високо съдържание"), points);
         if (level.equals("moderate")) add(other, name, Lang.t("средно съдържание"), points / 2);
