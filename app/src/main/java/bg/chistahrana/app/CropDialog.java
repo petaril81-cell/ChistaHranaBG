@@ -16,7 +16,7 @@ import android.widget.TextView;
 
 /** Цял екран за избор на частта от снимката със съставките. */
 final class CropDialog {
-    interface Result { void selected(Bitmap photo, Rect area); }
+    interface Result { void selected(Bitmap photo, Rect area, boolean lens); }
 
     private CropDialog() { }
 
@@ -35,13 +35,19 @@ final class CropDialog {
         LinearLayout.LayoutParams turnParams = new LinearLayout.LayoutParams(-1, screen.dp(48));
         turnParams.setMargins(screen.dp(16), screen.dp(12), screen.dp(16), 0);
         page.addView(turn, turnParams);
-        Button read = screen.button(Lang.t("Разчети избраното"), MainActivity.GREEN, Color.WHITE);
-        read.setOnClickListener(v -> {
-            Rect area = frame.area();
-            dialog.setOnCancelListener(null);
-            dialog.dismiss();
-            result.selected(frame.photo, area);
-        });
+        Button read = screen.button(Lang.t("Разчети избраното"), Color.rgb(60, 60, 60), Color.WHITE);
+        Button lens = screen.button(Lang.t("Google Lens (най-точно)"), MainActivity.GREEN, Color.WHITE);
+        for (Button button : new Button[]{read, lens}) {
+            button.setOnClickListener(v -> {
+                Rect area = frame.area();
+                dialog.setOnCancelListener(null);
+                dialog.dismiss();
+                result.selected(frame.photo, area, button == lens);
+            });
+        }
+        LinearLayout.LayoutParams lensParams = new LinearLayout.LayoutParams(-1, screen.dp(52));
+        lensParams.setMargins(screen.dp(16), screen.dp(12), screen.dp(16), 0);
+        page.addView(lens, lensParams);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, screen.dp(52));
         params.setMargins(screen.dp(16), screen.dp(12), screen.dp(16), screen.dp(16));
         page.addView(read, params);
