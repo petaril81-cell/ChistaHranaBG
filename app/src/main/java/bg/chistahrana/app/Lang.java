@@ -1,0 +1,162 @@
+package bg.chistahrana.app;
+
+import android.content.Context;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/** Език на приложението: български или английски. Текстовете в кода са на български, тук е английският им вариант. */
+final class Lang {
+    static boolean english;
+    private static final Map<String, String> ENGLISH = new HashMap<>();
+
+    private Lang() { }
+
+    /** Първия път следва езика на телефона. */
+    static void load(Context context) {
+        boolean phone = !Locale.getDefault().getLanguage().equals("bg");
+        english = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("english", phone);
+    }
+
+    static void change(Context context) {
+        english = !english;
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("english", english).apply();
+    }
+
+    static String t(String bulgarian) {
+        String translated = english ? ENGLISH.get(bulgarian) : null;
+        return translated == null ? bulgarian : translated;
+    }
+
+    static {
+        ENGLISH.put("Разбери какво съдържа храната ти", "Know what is in your food");
+        ENGLISH.put("Сканирай баркод", "Scan barcode");
+        ENGLISH.put("Насочи камерата към баркода", "Point the camera at the barcode");
+        ENGLISH.put("Или въведи баркод", "Or enter a barcode");
+        ENGLISH.put("Провери", "Check");
+        ENGLISH.put("Как работи", "How it works");
+        ENGLISH.put("Сканирай баркода на продукт, за да видиш оценка, хранителни стойности, ", "Scan a product barcode to see its score, nutrition facts, ");
+        ENGLISH.put("добавки, алергени и съставки на български.", "additives, allergens, and ingredients in Bulgarian and English.");
+        ENGLISH.put("Невалиден баркод", "Invalid barcode");
+        ENGLISH.put("Баркодът трябва да съдържа между 8 и 14 цифри.", "The barcode must have 8 to 14 digits.");
+        ENGLISH.put("Продуктът не е намерен", "Product not found");
+        ENGLISH.put("Баркод ", "Barcode ");
+        ENGLISH.put(" го няма в Open Food Facts. ", " is not in Open Food Facts or USDA. ");
+        ENGLISH.put("Можеш да добавиш данните от опаковката.", "You can add the details from the package.");
+        ENGLISH.put("Добави от етикета", "Add from label");
+        ENGLISH.put("Няма връзка с базата", "Cannot reach the database");
+        ENGLISH.put("Провери интернет връзката и опитай отново.", "Check your internet connection and try again.");
+        ENGLISH.put("Още няма данни за този продукт", "No details for this product yet");
+        ENGLISH.put("В базата има само име или снимка. Вземи опаковката и добави ", "The database only has a name or photo. Take the package and add ");
+        ENGLISH.put("съставките и таблицата, за да видиш оценката и рисковите съставки.", "the ingredients and nutrition table to see the score and risky ingredients.");
+        ENGLISH.put("Данни: Open Food Facts (ODbL). Попълват се от доброволци и може да са непълни ", "Data: Open Food Facts (ODbL), entered by volunteers; may be incomplete ");
+        ENGLISH.put("или остарели. При алергия винаги проверявай етикета. Информацията не е медицински съвет.", "or out of date. If you have an allergy, always check the label. This is not medical advice.");
+        ENGLISH.put("Продукт ", "Product ");
+        ENGLISH.put("Оценка", "Score");
+        ENGLISH.put("Недостатъчно данни", "Not enough data");
+        ENGLISH.put("Липсват: ", "Missing: ");
+        ENGLISH.put(". Без тях оценката би била подвеждаща.", ". A score without them would be misleading.");
+        ENGLISH.put("Добър избор", "Good choice");
+        ENGLISH.put("Консумирай умерено", "Eat in moderation");
+        ENGLISH.put("По-добре избягвай", "Better avoid");
+        ENGLISH.put(" от 100 точки", " out of 100 points");
+        ENGLISH.put("Защо са отнети точки", "Why points were taken off");
+        ENGLISH.put("Оценката е по собствена формула на приложението, а не официален стандарт.", "The score uses this app's own formula, not an official standard.");
+        ENGLISH.put("Използвани са данни, въведени от теб от опаковката.", "Includes details you entered from the package.");
+        ENGLISH.put("Промени данните", "Edit details");
+        ENGLISH.put("съставки", "ingredients");
+        ENGLISH.put("Рискови съставки", "Risky ingredients");
+        ENGLISH.put("Не са открити съставки от нашия списък.", "No ingredients from our list were found.");
+        ENGLISH.put("Няма данни за съставките, не може да се провери.", "No ingredient data, so this cannot be checked.");
+        ENGLISH.put("⚠  Вредни и рискови съставки: ", "⚠  Harmful and risky ingredients: ");
+        ENGLISH.put("На 100 г / 100 мл", "Per 100 g / 100 ml");
+        ENGLISH.put("Енергия", "Energy");
+        ENGLISH.put("Мазнини", "Fat");
+        ENGLISH.put("г", "g");
+        ENGLISH.put("Наситени мазнини", "Saturated fat");
+        ENGLISH.put("Захари", "Sugars");
+        ENGLISH.put("Сол", "Salt");
+        ENGLISH.put("Белтъчини", "Protein");
+        ENGLISH.put("  ниско", "  low");
+        ENGLISH.put("  средно", "  medium");
+        ENGLISH.put("  високо", "  high");
+        ENGLISH.put("няма данни", "no data");
+        ENGLISH.put("Алергени", "Allergens");
+        ENGLISH.put("Няма въведени данни. Това не означава, че продуктът е без алергени.", "No data entered. This does not mean the product is allergen-free.");
+        ENGLISH.put("Съдържа: ", "Contains: ");
+        ENGLISH.put("Може да съдържа следи от: ", "May contain traces of: ");
+        ENGLISH.put("Добавки", "Additives");
+        ENGLISH.put("Добавки (", "Additives (");
+        ENGLISH.put("Не са открити добавки в посочените съставки.", "No additives found in the listed ingredients.");
+        ENGLISH.put("Няма данни.", "No data.");
+        ENGLISH.put("В червено са добавките от списъка с рискови съставки.", "Additives from the risky ingredients list are in red.");
+        ENGLISH.put("Съставки", "Ingredients");
+        ENGLISH.put("Няма въведени съставки за този продукт.", "No ingredients entered for this product.");
+        ENGLISH.put("За този език няма автоматичен превод.", "Automatic translation is not available for this language.");
+        ENGLISH.put("Превежда се…", "Translating…");
+        ENGLISH.put("Изтегляне на езиков пакет", "Download language pack");
+        ENGLISH.put("За превод е нужен езиков пакет.", "A language pack is needed to translate.");
+        ENGLISH.put("Преведи съставките", "Translate ingredients");
+        ENGLISH.put("Еднократно ще се изтеглят около 30 MB за всеки нужен език. По-добре използвай Wi-Fi. ", "This downloads about 30 MB once for each language needed. Wi-Fi is recommended. ");
+        ENGLISH.put("След това преводът става на самия телефон.", "After that, translation happens on your phone.");
+        ENGLISH.put("Отказ", "Cancel");
+        ENGLISH.put("Изтегли", "Download");
+        ENGLISH.put("Изтегля се езиковият пакет… Първия път може да отнеме няколко минути.", "Downloading the language pack… The first time can take a few minutes.");
+        ENGLISH.put("Автоматичен превод с Google Translate, възможни са грешки.", "Machine translation by Google Translate; may contain errors.");
+        ENGLISH.put("Преводът не успя. Провери интернет връзката и свободното място, ", "Translation failed. Check your internet connection and free space, ");
+        ENGLISH.put("после провери продукта отново.", "then check the product again.");
+        ENGLISH.put("1. Съставки", "1. Ingredients");
+        ENGLISH.put("Снимай само частта със съставките, отблизо и на светло. После провери текста и го поправи, ако има грешки.", "Photograph only the ingredients, in Bulgarian or English, up close and in good light. Then check the text and fix any errors.");
+        ENGLISH.put("Снимай съставките", "Photograph ingredients");
+        ENGLISH.put("Прочети снимката от базата", "Read the photo from the database");
+        ENGLISH.put("Или напиши съставките тук", "Or type the ingredients here");
+        ENGLISH.put("2. На 100 г или 100 мл", "2. Per 100 g or 100 ml");
+        ENGLISH.put("Препиши числата от таблицата на опаковката. Без тях ще видиш рисковите съставки, но не и оценка.", "Copy the numbers from the table on the package. Without them you will see risky ingredients but no score.");
+        ENGLISH.put("Наситени мазнини, г", "Saturated fat, g");
+        ENGLISH.put("Захари, г", "Sugars, g");
+        ENGLISH.put("Сол, г", "Salt, g");
+        ENGLISH.put("Това е напитка", "This is a drink");
+        ENGLISH.put("Покажи резултата", "Show result");
+        ENGLISH.put("Добави съставките или поне едно число от таблицата.", "Add the ingredients or at least one number from the table.");
+        ENGLISH.put("Провери числата: трябва да са между 0 и 100, например 12,5.", "Check the numbers: they must be between 0 and 100, for example 12.5.");
+        ENGLISH.put("Данните не можаха да се запазят.", "The details could not be saved.");
+        ENGLISH.put("Не е намерено приложение за камера.", "No camera app found.");
+        ENGLISH.put("Без достъп до камерата можеш да напишеш съставките ръчно.", "Without camera access you can type the ingredients instead.");
+        ENGLISH.put("Отварям снимката…", "Opening the photo…");
+        ENGLISH.put("Снимката не можа да се отвори. Опитай отново.", "The photo could not be opened. Try again.");
+        ENGLISH.put("Избери бутона, за да снимаш отново.", "Tap the button to take another photo.");
+        ENGLISH.put("Разчитам текста… Първия път се изтеглят и езикови файлове (6 MB).", "Reading the text… The first time also downloads language files (6 MB).");
+        ENGLISH.put("Снимката не можа да се разчете. Провери интернет връзката и опитай отново.", "The photo could not be read. Check your internet connection and try again.");
+        ENGLISH.put("Не открих текст. Снимай по-отблизо, на светло и без отблясъци.", "No text found. Move closer, use good light, and avoid glare.");
+        ENGLISH.put("Готово. Сравни текста с опаковката, особено Е-номерата.", "Done. Compare the text with the package, especially the E-numbers.");
+        ENGLISH.put("Премести ъглите, така че в рамката да останат само съставките на български.", "Move the corners so the frame holds only the ingredients, in Bulgarian or English.");
+        ENGLISH.put("Разчети избраното", "Read selection");
+        ENGLISH.put("Титанов диоксид", "Titanium dioxide");
+        ENGLISH.put("Забранен като добавка в храните в ЕС от 2022 г. EFSA не изключва увреждане на ДНК.", "Banned as a food additive in the EU since 2022. EFSA could not rule out DNA damage.");
+        ENGLISH.put("Нитрити", "Nitrites");
+        ENGLISH.put("Могат да образуват нитрозамини, някои от които причиняват рак.", "Can form nitrosamines, some of which cause cancer.");
+        ENGLISH.put("Нитрати", "Nitrates");
+        ENGLISH.put("Могат да се превърнат в нитрити и да образуват нитрозамини.", "Can turn into nitrites and form nitrosamines.");
+        ENGLISH.put("Синтетични оцветители", "Synthetic colours");
+        ENGLISH.put("В ЕС етикетът трябва да предупреждава за възможен неблагоприятен ефект върху ", "In the EU the label must warn of a possible adverse effect on ");
+        ENGLISH.put("активността и вниманието при децата.", "activity and attention in children.");
+        ENGLISH.put("Сулфити", "Sulphites");
+        ENGLISH.put("EFSA вижда възможен риск при висока консумация. Могат да предизвикат реакция при чувствителни хора.", "EFSA sees a possible concern for high consumers. Can cause reactions in sensitive people.");
+        ENGLISH.put("Фосфати", "Phosphates");
+        ENGLISH.put("Общият прием с храната може да надхвърли безопасното ниво, особено при деца. ", "Total intake from food may exceed the safe level, especially in children. ");
+        ENGLISH.put("Рискови при бъбречно заболяване.", "Risky for people with kidney disease.");
+        ENGLISH.put("Аспартам", "Aspartame");
+        ENGLISH.put("IARC го определя като „възможно канцерогенен“ при ограничени доказателства. ", "IARC lists it as “possibly carcinogenic” on limited evidence. ");
+        ENGLISH.put("СЗО го приема за безопасен до 40 мг на кг тегло дневно.", "The WHO food additives committee considers up to 40 mg per kg of body weight a day safe.");
+        ENGLISH.put("Частично хидрогенирани мазнини", "Partially hydrogenated fats");
+        ENGLISH.put("Източник на трансмазнини, които повишават риска от сърдечни болести.", "A source of trans fats, which raise the risk of heart disease.");
+        ENGLISH.put("Палмово масло", "Palm oil");
+        ENGLISH.put("Богато на наситени мазнини. При рафиниране може да се образуват вредни замърсители ", "High in saturated fat. Refining can create harmful contaminants ");
+        ENGLISH.put("(глицидилови естери).", "(glycidyl esters).");
+        ENGLISH.put("Ултрапреработена храна", "Ultra-processed food");
+        ENGLISH.put("NOVA група 4", "NOVA group 4");
+        ENGLISH.put("високо съдържание", "high");
+        ENGLISH.put("средно съдържание", "medium");
+    }
+}
