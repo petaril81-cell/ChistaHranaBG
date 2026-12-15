@@ -11,16 +11,20 @@ final class LabelText {
     /** Е-номер с латинско E или кирилско Е, напр. "E250", "Е 250", "Е-250". */
     private static final Pattern NUMBER = Pattern.compile("(?<![\\p{L}\\d])[eе]\\s?-?\\s?(\\d{3,4})(?!\\d)", FLAGS);
     private static final String[] NAMES = {
-            "нитритна сол|натриев нитрит", "калиев нитрит", "натриев нитрат", "калиев нитрат", "титанов диоксид",
-            "тартразин", "хинолиново жълто", "сънсет жълто", "кармоизин|азорубин", "понсо", "алура",
-            "серен диоксид", "метабисулфит", "аспартам", "фосфорна киселина", "дифосфат", "трифосфат", "полифосфат"};
+            "нитритна сол|натриев нитрит|sodium nitrite|curing salt", "калиев нитрит|potassium nitrite", "натриев нитрат|sodium nitrate", "калиев нитрат|potassium nitrate|saltpetre|saltpeter", "титанов диоксид|titanium dioxide",
+            "тартразин|tartrazine|yellow 5(?!\\d)", "хинолиново жълто|quinoline yellow", "сънсет жълто|sunset yellow|yellow 6(?!\\d)", "кармоизин|азорубин|carmoisine|azorubine", "понсо|ponceau", "алура|allura red|red 40(?!\\d)",
+            "серен диоксид|sulphur dioxide|sulfur dioxide", "метабисулфит|metabisulphite|metabisulfite", "аспартам|aspartame", "фосфорна киселина|phosphoric acid", "дифосфат|diphosphate|pyrophosphate", "трифосфат|triphosphate|tripolyphosphate", "полифосфат|polyphosphate|hexametaphosphate"};
     private static final int[] CODES = {250, 249, 251, 252, 171, 102, 104, 110, 122, 124, 129, 220, 223, 951, 338, 450, 451, 452};
 
     private LabelText() { }
 
+    static boolean cyrillic(String text) {
+        return text.replaceAll("[^\\p{IsCyrillic}]", "").length() > text.replaceAll("[^\\p{IsLatin}]", "").length();
+    }
+
     /** Маха изрази като "без палмово масло", за да не се отчетат като наличие. */
     static String positive(String text) {
-        return text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\p{L})без [^,.;()]*", " ");
+        return text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\p{L})(?:без|no|without|free from) [^,.;()]*", " ");
     }
 
     static TreeSet<Integer> codes(String text) {
@@ -36,13 +40,26 @@ final class LabelText {
 
     /** Оставя само частта със съставките от целия разчетен етикет. */
     static String ingredients(String recognized) {
-        String text = recognized.replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{Ll})", "").replaceAll("\\s+", " ").trim();
-        Matcher start = Pattern.compile("съставки\\s*[:;.]?\\s*", FLAGS).matcher(text);
+        String text = bulgarianLines(recognized).replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{Ll})", "").replaceAll("\\s+", " ").trim();
+        // Знакът % често се разчита като 96: "2596" вместо "25%".
+        text = text.replaceAll("(?<![eеEЕ]\\s)(?<![\\p{L}\\d.,-])(\\d{1,2}(?:[.,]\\d)?)\\s?96(?!\\d)", "$1%");
+        Matcher start = Pattern.compile("(?:съставки|ingredients)\\s*[:;.]?\\s*", FLAGS).matcher(text);
         if (start.find()) text = text.substring(start.end());
         Matcher end = Pattern.compile("(средни )?хранителн[аи] (информация|стойност)|да се съхранява|съхранявай|най-добър до|"
                 + "нетно|производител|произведено", FLAGS).matcher(text);
         if (end.find() && end.start() > 20) text = text.substring(0, end.start());
         return text.trim();
+    }
+
+    /** При етикет на няколко езика оставя редовете на кирилица. Ако почти няма такива, връща всичко. */
+    private static String bulgarianLines(String text) {
+        StringBuilder kept = new StringBuilder();
+        for (String line : text.split("\\n")) {
+            int cyrillic = line.replaceAll("[^\\p{IsCyrillic}]", "").length();
+            int latin = line.replaceAll("[^\\p{IsLatin}]", "").length();
+            if (cyrillic > latin) kept.append(line).append('\n');
+        }
+        return kept.length() >= 40 ? kept.toString() : text;
     }
 
     /** Число от полето, NaN при празно. Хвърля NumberFormatException при невъзможна стойност за 100 г. */
