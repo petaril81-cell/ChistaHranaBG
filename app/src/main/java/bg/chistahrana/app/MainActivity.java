@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
 
     private static final String FIELDS = "product_name,product_name_bg,product_name_en,brands,lang,ingredients_text,"
             + "ingredients_text_bg,ingredients_text_en,additives_tags,additives_tags_bg,additives_tags_en,allergens_tags,"
-            + "traces_tags,ingredients_analysis_tags,nova_group,nutriments,nutrient_levels,image_front_small_url,image_ingredients_url";
+            + "traces_tags,ingredients_analysis_tags,nova_group,nutriments,nutrient_levels,image_front_small_url,image_ingredients_url,ingredients,categories_tags";
 
     private static final Map<String, String> ALLERGENS = new HashMap<>();
     static {
@@ -255,6 +255,7 @@ public class MainActivity extends Activity {
                         LinearLayout card = message(Lang.t("Продуктът не е намерен"), Lang.t("Баркод ") + barcode + Lang.t(" го няма в Open Food Facts и USDA. ")
                                 + Lang.t("Потърси продукта по име в полето горе. Само ако и така го няма, добави данните от опаковката."));
                         addLabelButton(card, Lang.t("Добави от етикета"), null);
+                        showWebSearch(new JSONObject());
                     } else {
                         showProduct(id, product == null ? new JSONObject() : product);
                     }
@@ -274,7 +275,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "PureFood/2.1 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/2.2 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -312,9 +313,15 @@ public class MainActivity extends Activity {
             return;
         }
         showTitle(id, p);
+        try {
+            fillEstimate(p);
+        } catch (JSONException e) {
+            // Остават само реалните данни.
+        }
         Score score = score(p);
         if (score.missing.size() == 4 && score.harmful.isEmpty()) {
             message(Lang.t("В базите има само името"), Lang.t("Баркодът е разпознат, но никой още не е въвел съставките му в Open Food Facts и USDA."));
+            showWebSearch(p);
             showSimilar(id, p);
             return;
         }
@@ -355,6 +362,26 @@ public class MainActivity extends Activity {
                 // Без подсказки основният резултат остава.
             }
         }).start();
+    }
+
+    /** Много магазини публикуват съставките: потребителят ги копира и ги поставя в приложението. */
+    private void showWebSearch(JSONObject p) {
+        LinearLayout card = card(results);
+        card.addView(heading(Lang.t("Намери съставките без снимка")));
+        card.addView(text(Lang.t("1. Отвори търсенето.\n2. Копирай съставките от сайт на магазин или производител.\n3. Върни се и ги постави."), 15, TEXT, false));
+        Button web = button(Lang.t("Търси в интернет"), GREEN, Color.WHITE);
+        web.setOnClickListener(v -> {
+            String words = currentBarcode + " " + string(p, "product_name") + " " + Lang.t("съставки");
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(words))));
+            } catch (android.content.ActivityNotFoundException e) {
+                web.setEnabled(false);
+            }
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+        params.topMargin = dp(12);
+        card.addView(web, params);
+        addLabelButton(card, Lang.t("Постави съставки"), p);
     }
 
     private void searchByName(int id, String words) {
@@ -435,6 +462,32 @@ public class MainActivity extends Activity {
         card.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
+    /** Липсващите захари, мазнини и сол се пресмятат приблизително от съставките. */
+    private static void fillEstimate(JSONObject p) throws JSONException {
+        JSONObject values = p.optJSONObject("nutriments");
+        if (values == null) values = new JSONObject();
+        if (values.has("sugars_100g") && values.has("saturated-fat_100g") && values.has("salt_100g")) return;
+        Estimate estimate = Estimate.fromDatabase(p.optJSONArray("ingredients"));
+        for (String key : new String[]{"ingredients_text_en", "ingredients_text_bg", "ingredients_text"}) {
+            if (!estimate.reliable() && !string(p, key).isEmpty()) estimate = Estimate.fromText(string(p, key));
+        }
+        if (!estimate.reliable()) return;
+        JSONObject levels = p.optJSONObject("nutrient_levels");
+        if (levels == null) levels = new JSONObject();
+        boolean drink = list(p, "categories_tags").contains("en:beverages");
+        String[] keys = {"sugars", "saturated-fat", "salt"};
+        double[] amounts = {estimate.sugars, estimate.saturated, estimate.salt};
+        for (int i = 0; i < keys.length; i++) {
+            if (values.has(keys[i] + "_100g")) continue;
+            values.put(keys[i] + "_100g", amounts[i]);
+            values.put(keys[i] + "_estimated", true);
+            levels.put(keys[i], LabelText.level(keys[i], amounts[i], drink));
+        }
+        p.put("nutriments", values);
+        p.put("nutrient_levels", levels);
+        p.put("estimated", true);
+    }
+
     private static Score score(JSONObject p) {
         JSONObject values = p.optJSONObject("nutriments");
         JSONObject levels = p.optJSONObject("nutrient_levels");
@@ -469,7 +522,7 @@ public class MainActivity extends Activity {
         int color = good ? GREEN : score.value >= 50 ? AMBER : RED;
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView number = text(String.valueOf(score.value), 40, Color.WHITE, true);
+        TextView number = text((p.optBoolean("estimated") ? "≈" : "") + score.value, p.optBoolean("estimated") ? 34 : 40, Color.WHITE, true);
         number.setGravity(Gravity.CENTER);
         number.setBackground(round(color, 48));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(96), dp(96));
@@ -500,6 +553,10 @@ public class MainActivity extends Activity {
         TextView note = text(Lang.t("Оценката е по собствена формула на приложението, а не официален стандарт."), 12, MUTED, false);
         note.setPadding(0, dp(8), 0, 0);
         card.addView(note);
+        if (p.optBoolean("estimated")) {
+            card.addView(text(Lang.t("≈ Липсващите стойности са изчислени приблизително от съставките. За точна оценка въведи числата от опаковката."), 12, MUTED, false));
+            if (!p.optBoolean("from_label")) addLabelButton(card, Lang.t("Добави от етикета"), p);
+        }
         if (p.optBoolean("from_label")) {
             card.addView(text(Lang.t("Използвани са данни, въведени от теб от опаковката."), 12, MUTED, false));
             addLabelButton(card, Lang.t("Промени данните"), p);
@@ -554,7 +611,8 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, dp(5), 0, dp(5));
         row.addView(text(name, 15, TEXT, false), new LinearLayout.LayoutParams(0, -2, 1));
-        String amount = missing ? Lang.t("няма данни") : number(value) + " " + unit + note;
+        boolean estimated = values.optBoolean(key.replace("_100g", "_estimated"));
+        String amount = missing ? Lang.t("няма данни") : (estimated ? "≈ " : "") + number(value) + " " + unit + note;
         row.addView(text(amount, 15, missing ? GRAY : color, !missing));
         card.addView(row);
     }
@@ -564,6 +622,7 @@ public class MainActivity extends Activity {
         card.addView(heading(Lang.t("Алергени")));
         List<String> contains = allergens(p.optJSONArray("allergens_tags"));
         List<String> traces = allergens(p.optJSONArray("traces_tags"));
+        traces.removeAll(contains);
         if (contains.isEmpty()) {
             card.addView(text(Lang.t("Няма въведени данни. Това не означава, че продуктът е без алергени."), 15, TEXT, false));
         } else {
@@ -594,6 +653,11 @@ public class MainActivity extends Activity {
             return;
         }
         for (int i = 0; i < count; i++) {
+            boolean repeated = false;
+            for (int j = 0; j < count; j++) {
+                repeated |= tags.optString(j).matches(Pattern.quote(tags.optString(i)) + "[a-z]+");
+            }
+            if (repeated) continue;
             String name = names == null ? "" : names.optString(i);
             if (name.isEmpty()) name = tags.optString(i);
             name = name.replaceFirst("^[a-z]{2}:", "");
