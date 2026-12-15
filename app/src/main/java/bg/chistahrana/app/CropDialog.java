@@ -16,7 +16,7 @@ import android.widget.TextView;
 
 /** Цял екран за избор на частта от снимката със съставките. */
 final class CropDialog {
-    interface Result { void selected(Rect area); }
+    interface Result { void selected(Bitmap photo, Rect area); }
 
     private CropDialog() { }
 
@@ -25,17 +25,22 @@ final class CropDialog {
         LinearLayout page = new LinearLayout(screen);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(Color.BLACK);
-        TextView help = screen.text(Lang.t("Премести ъглите, така че в рамката да останат само съставките на български."), 16, Color.WHITE, false);
+        TextView help = screen.text(Lang.t("Завърти снимката, докато текстът застане изправен. После остави в рамката само съставките."), 16, Color.WHITE, false);
         help.setPadding(screen.dp(16), screen.dp(12), screen.dp(16), screen.dp(12));
         page.addView(help);
         Frame frame = new Frame(screen, photo, screen.dp(40), screen.dp(12));
         page.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
+        Button turn = screen.button(Lang.t("Завърти"), Color.rgb(60, 60, 60), Color.WHITE);
+        turn.setOnClickListener(v -> frame.turn());
+        LinearLayout.LayoutParams turnParams = new LinearLayout.LayoutParams(-1, screen.dp(48));
+        turnParams.setMargins(screen.dp(16), screen.dp(12), screen.dp(16), 0);
+        page.addView(turn, turnParams);
         Button read = screen.button(Lang.t("Разчети избраното"), MainActivity.GREEN, Color.WHITE);
         read.setOnClickListener(v -> {
             Rect area = frame.area();
             dialog.setOnCancelListener(null);
             dialog.dismiss();
-            result.selected(area);
+            result.selected(frame.photo, area);
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, screen.dp(52));
         params.setMargins(screen.dp(16), screen.dp(12), screen.dp(16), screen.dp(16));
@@ -51,7 +56,7 @@ final class CropDialog {
     }
 
     private static final class Frame extends View {
-        private final Bitmap photo;
+        private Bitmap photo;
         private final float reach;
         private final float margin;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -77,8 +82,19 @@ final class CropDialog {
                     Math.round(crop.right * photo.getWidth()), Math.round(crop.bottom * photo.getHeight()));
         }
 
+        void turn() {
+            photo = LabelReader.rotate(photo, 90);
+            crop.set(1 - crop.bottom, crop.left, 1 - crop.top, crop.right);
+            fit(getWidth(), getHeight());
+            invalidate();
+        }
+
         @Override
         protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            fit(width, height);
+        }
+
+        private void fit(int width, int height) {
             float scale = Math.min((width - 2 * margin) / photo.getWidth(), (height - 2 * margin) / photo.getHeight());
             float w = photo.getWidth() * scale;
             float h = photo.getHeight() * scale;
