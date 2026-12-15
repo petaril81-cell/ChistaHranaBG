@@ -60,8 +60,8 @@ public class MainActivity extends Activity {
     static final int RED = Color.rgb(200, 50, 40);
     private static final int GRAY = Color.rgb(150, 158, 153);
 
-    private static final String FIELDS = "product_name,product_name_bg,brands,lang,ingredients_text,"
-            + "ingredients_text_bg,ingredients_text_en,additives_tags,additives_tags_bg,allergens_tags,"
+    private static final String FIELDS = "product_name,product_name_bg,product_name_en,brands,lang,ingredients_text,"
+            + "ingredients_text_bg,ingredients_text_en,additives_tags,additives_tags_bg,additives_tags_en,allergens_tags,"
             + "traces_tags,ingredients_analysis_tags,nova_group,nutriments,nutrient_levels,image_front_small_url,image_ingredients_url";
 
     private static final Map<String, String> ALLERGENS = new HashMap<>();
@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
 
     private EditText search;
     private LinearLayout results;
-    private Translator translator;
+    private final List<Translator> translators = new ArrayList<>();
     /** Номер на последното търсене: закъснели отговори за стар продукт се пренебрегват. */
     private int requestId = 0;
     private String currentBarcode = "";
@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        Lang.load(this);
         form = new LabelForm(this, state);
         buildScreen();
     }
@@ -125,15 +126,32 @@ public class MainActivity extends Activity {
 
         LinearLayout header = column();
         header.setBackgroundColor(GREEN);
-        header.addView(text("Чиста Храна BG", 26, Color.WHITE, true));
-        TextView subtitle = text("Разбери какво съдържа храната ти", 15, Color.rgb(215, 238, 225), false);
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.addView(text("Pure Food", 26, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
+        Button language = button(Lang.english ? "BG" : "EN", Color.rgb(20, 92, 57), Color.WHITE);
+        language.setContentDescription(Lang.english ? "Български" : "English");
+        language.setMinWidth(0);
+        language.setMinimumWidth(0);
+        language.setOnClickListener(v -> {
+            Lang.change(this);
+            String barcode = currentBarcode;
+            buildScreen();
+            if (!barcode.isEmpty()) {
+                search.setText(barcode);
+                loadProduct(barcode);
+            }
+        });
+        titleRow.addView(language, new LinearLayout.LayoutParams(dp(56), dp(48)));
+        header.addView(titleRow);
+        TextView subtitle = text(Lang.t("Разбери какво съдържа храната ти"), 15, Color.rgb(215, 238, 225), false);
         subtitle.setPadding(0, dp(2), 0, dp(16));
         header.addView(subtitle);
-        Button scan = button("Сканирай баркод", Color.WHITE, GREEN);
+        Button scan = button(Lang.t("Сканирай баркод"), Color.WHITE, GREEN);
         scan.setTextSize(18);
         scan.setOnClickListener(v -> new IntentIntegrator(this)
                 .setDesiredBarcodeFormats(IntentIntegrator.PRODUCT_CODE_TYPES)
-                .setPrompt("Насочи камерата към баркода")
+                .setPrompt(Lang.t("Насочи камерата към баркода"))
                 .setBeepEnabled(false)
                 .setOrientationLocked(false)
                 .initiateScan());
@@ -151,7 +169,7 @@ public class MainActivity extends Activity {
         manual.setOrientation(LinearLayout.HORIZONTAL);
         manual.setGravity(Gravity.CENTER_VERTICAL);
         search = new EditText(this);
-        search.setHint("Или въведи баркод");
+        search.setHint(Lang.t("Или въведи баркод"));
         search.setInputType(InputType.TYPE_CLASS_NUMBER);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setSingleLine(true);
@@ -162,7 +180,7 @@ public class MainActivity extends Activity {
             return true;
         });
         manual.addView(search, new LinearLayout.LayoutParams(0, -2, 1));
-        Button find = button("Провери", GREEN, Color.WHITE);
+        Button find = button(Lang.t("Провери"), GREEN, Color.WHITE);
         LinearLayout.LayoutParams findParams = new LinearLayout.LayoutParams(-2, dp(48));
         findParams.leftMargin = dp(8);
         find.setOnClickListener(v -> searchTyped());
@@ -170,8 +188,8 @@ public class MainActivity extends Activity {
 
         results = column();
         content.addView(results);
-        message("Как работи", "Сканирай баркода на продукт, за да видиш оценка, хранителни стойности, "
-                + "добавки, алергени и съставки на български.");
+        message(Lang.t("Как работи"), Lang.t("Сканирай баркода на продукт, за да видиш оценка, хранителни стойности, ")
+                + Lang.t("добавки, алергени и съставки на български."));
 
         page.setOnApplyWindowInsetsListener((v, insets) -> {
             header.setPadding(dp(20) + insets.getSystemWindowInsetLeft(), dp(16) + insets.getSystemWindowInsetTop(),
@@ -212,7 +230,7 @@ public class MainActivity extends Activity {
         closeTranslator();
         results.removeAllViews();
         if (!barcode.matches("\\d{8,14}")) {
-            message("Невалиден баркод", "Баркодът трябва да съдържа между 8 и 14 цифри.");
+            message(Lang.t("Невалиден баркод"), Lang.t("Баркодът трябва да съдържа между 8 и 14 цифри."));
             return;
         }
         ProgressBar progress = new ProgressBar(this);
@@ -226,12 +244,13 @@ public class MainActivity extends Activity {
                 byte[] body = download("https://world.openfoodfacts.org/api/v2/product/" + barcode
                         + ".json?fields=" + FIELDS);
                 JSONObject data = body == null ? null : new JSONObject(new String(body, StandardCharsets.UTF_8));
-                JSONObject product = data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product");
+                JSONObject product = Usda.complete(barcode,
+                        data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product"));
                 onScreen(id, () -> {
                     if (product == null && LabelForm.saved(this, barcode) == null && !form.waitingForPhoto()) {
-                        LinearLayout card = message("Продуктът не е намерен", "Баркод " + barcode + " го няма в Open Food Facts. "
-                                + "Можеш да добавиш данните от опаковката.");
-                        addLabelButton(card, "Добави от етикета", null);
+                        LinearLayout card = message(Lang.t("Продуктът не е намерен"), Lang.t("Баркод ") + barcode + Lang.t(" го няма в Open Food Facts. ")
+                                + Lang.t("Можеш да добавиш данните от опаковката."));
+                        addLabelButton(card, Lang.t("Добави от етикета"), null);
                     } else {
                         showProduct(id, product == null ? new JSONObject() : product);
                     }
@@ -239,7 +258,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 onScreen(id, () -> {
                     if (LabelForm.saved(this, barcode) != null || form.waitingForPhoto()) showProduct(id, new JSONObject());
-                    else message("Няма връзка с базата", "Провери интернет връзката и опитай отново.");
+                    else message(Lang.t("Няма връзка с базата"), Lang.t("Провери интернет връзката и опитай отново."));
                 });
             }
         }).start();
@@ -251,7 +270,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "ChistaHranaBG/1.2 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/2.0 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -291,9 +310,9 @@ public class MainActivity extends Activity {
         showTitle(id, p);
         Score score = score(p);
         if (score.missing.size() == 4 && score.harmful.isEmpty()) {
-            LinearLayout card = message("Още няма данни за този продукт", "В базата има само име или снимка. Вземи опаковката и добави "
-                    + "съставките и таблицата, за да видиш оценката и рисковите съставки.");
-            addLabelButton(card, "Добави от етикета", p);
+            LinearLayout card = message(Lang.t("Още няма данни за този продукт"), Lang.t("В базата има само име или снимка. Вземи опаковката и добави ")
+                    + Lang.t("съставките и таблицата, за да видиш оценката и рисковите съставки."));
+            addLabelButton(card, Lang.t("Добави от етикета"), p);
             return;
         }
         showScore(score, p);
@@ -302,10 +321,15 @@ public class MainActivity extends Activity {
         showNutrients(p);
         showAdditives(p, score);
         showIngredients(id, p);
-        TextView source = text("Данни: Open Food Facts (ODbL). Попълват се от доброволци и може да са непълни "
-                + "или остарели. При алергия винаги проверявай етикета. Информацията не е медицински съвет.", 12, MUTED, false);
+        TextView source = text(Lang.t("Данни: Open Food Facts (ODbL). Попълват се от доброволци и може да са непълни ")
+                + Lang.t("или остарели. При алергия винаги проверявай етикета. Информацията не е медицински съвет."), 12, MUTED, false);
         source.setPadding(dp(4), dp(16), dp(4), 0);
         results.addView(source);
+        if (p.optBoolean("from_usda")) {
+            TextView usda = text("USDA FoodData Central (fdc.nal.usda.gov)", 12, MUTED, false);
+            usda.setPadding(dp(4), dp(4), dp(4), 0);
+            results.addView(usda);
+        }
     }
 
     private void addLabelButton(LinearLayout card, String label, JSONObject p) {
@@ -343,9 +367,9 @@ public class MainActivity extends Activity {
         }
 
         LinearLayout names = column();
-        String name = string(p, "product_name_bg");
+        String name = string(p, Lang.english ? "product_name_en" : "product_name_bg");
         if (name.isEmpty()) name = string(p, "product_name");
-        names.addView(text(name.isEmpty() ? "Продукт " + currentBarcode : name, 20, TEXT, true));
+        names.addView(text(name.isEmpty() ? Lang.t("Продукт ") + currentBarcode : name, 20, TEXT, true));
         String brand = string(p, "brands");
         if (!brand.isEmpty()) names.addView(text(brand, 14, MUTED, false));
         card.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
@@ -373,11 +397,11 @@ public class MainActivity extends Activity {
 
     private void showScore(Score score, JSONObject p) {
         LinearLayout card = card(results);
-        card.addView(heading("Оценка"));
+        card.addView(heading(Lang.t("Оценка")));
         if (!score.complete()) {
-            card.addView(text("Недостатъчно данни", 22, GRAY, true));
-            card.addView(text("Липсват: " + join(score.missing) + ". Без тях оценката би била подвеждаща.", 14, MUTED, false));
-            addLabelButton(card, "Добави от етикета", p);
+            card.addView(text(Lang.t("Недостатъчно данни"), 22, GRAY, true));
+            card.addView(text(Lang.t("Липсват: ") + join(score.missing) + Lang.t(". Без тях оценката би била подвеждаща."), 14, MUTED, false));
+            addLabelButton(card, Lang.t("Добави от етикета"), p);
             return;
         }
         // Продукт с рискова съставка никога не се показва в зелено.
@@ -392,16 +416,16 @@ public class MainActivity extends Activity {
         params.rightMargin = dp(16);
         row.addView(number, params);
         LinearLayout words = column();
-        words.addView(text(good ? "Добър избор" : score.value >= 50 ? "Консумирай умерено" : "По-добре избягвай",
+        words.addView(text(good ? Lang.t("Добър избор") : score.value >= 50 ? Lang.t("Консумирай умерено") : Lang.t("По-добре избягвай"),
                 20, color, true));
-        words.addView(text(score.value + " от 100 точки", 14, MUTED, false));
+        words.addView(text(score.value + Lang.t(" от 100 точки"), 14, MUTED, false));
         row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         card.addView(row);
 
         List<Score.Item> reasons = new ArrayList<>(score.harmful);
         reasons.addAll(score.other);
         if (!reasons.isEmpty()) {
-            TextView why = text("Защо са отнети точки", 14, TEXT, true);
+            TextView why = text(Lang.t("Защо са отнети точки"), 14, TEXT, true);
             why.setPadding(0, dp(14), 0, dp(4));
             card.addView(why);
         }
@@ -413,12 +437,12 @@ public class MainActivity extends Activity {
             line.addView(text("−" + item.points, 14, RED, true));
             card.addView(line);
         }
-        TextView note = text("Оценката е по собствена формула на приложението, а не официален стандарт.", 12, MUTED, false);
+        TextView note = text(Lang.t("Оценката е по собствена формула на приложението, а не официален стандарт."), 12, MUTED, false);
         note.setPadding(0, dp(8), 0, 0);
         card.addView(note);
         if (p.optBoolean("from_label")) {
-            card.addView(text("Използвани са данни, въведени от теб от опаковката.", 12, MUTED, false));
-            addLabelButton(card, "Промени данните", p);
+            card.addView(text(Lang.t("Използвани са данни, въведени от теб от опаковката."), 12, MUTED, false));
+            addLabelButton(card, Lang.t("Промени данните"), p);
         }
     }
 
@@ -426,14 +450,14 @@ public class MainActivity extends Activity {
     private void showHarmful(Score score) {
         LinearLayout card = card(results);
         if (score.harmful.isEmpty()) {
-            boolean known = !score.missing.contains("съставки");
-            card.addView(heading("Рискови съставки"));
-            card.addView(text(known ? "Не са открити съставки от нашия списък." : "Няма данни за съставките, не може да се провери.",
+            boolean known = !score.missing.contains(Lang.t("съставки"));
+            card.addView(heading(Lang.t("Рискови съставки")));
+            card.addView(text(known ? Lang.t("Не са открити съставки от нашия списък.") : Lang.t("Няма данни за съставките, не може да се провери."),
                     15, known ? GREEN : TEXT, known));
             return;
         }
         card.setBackground(round(RED, 16));
-        TextView title = text("⚠  Вредни и рискови съставки: " + score.harmful.size(), 18, Color.WHITE, true);
+        TextView title = text(Lang.t("⚠  Вредни и рискови съставки: ") + score.harmful.size(), 18, Color.WHITE, true);
         title.setPadding(0, 0, 0, dp(4));
         card.addView(title);
         for (Score.Item item : score.harmful) {
@@ -450,13 +474,13 @@ public class MainActivity extends Activity {
         if (values == null) values = new JSONObject();
         if (levels == null) levels = new JSONObject();
         LinearLayout card = card(results);
-        card.addView(heading("На 100 г / 100 мл"));
-        nutrient(card, "Енергия", values, "energy-kcal_100g", "kcal", "");
-        nutrient(card, "Мазнини", values, "fat_100g", "г", string(levels, "fat"));
-        nutrient(card, "Наситени мазнини", values, "saturated-fat_100g", "г", string(levels, "saturated-fat"));
-        nutrient(card, "Захари", values, "sugars_100g", "г", string(levels, "sugars"));
-        nutrient(card, "Сол", values, "salt_100g", "г", string(levels, "salt"));
-        nutrient(card, "Белтъчини", values, "proteins_100g", "г", "");
+        card.addView(heading(Lang.t("На 100 г / 100 мл")));
+        nutrient(card, Lang.t("Енергия"), values, "energy-kcal_100g", "kcal", "");
+        nutrient(card, Lang.t("Мазнини"), values, "fat_100g", Lang.t("г"), string(levels, "fat"));
+        nutrient(card, Lang.t("Наситени мазнини"), values, "saturated-fat_100g", Lang.t("г"), string(levels, "saturated-fat"));
+        nutrient(card, Lang.t("Захари"), values, "sugars_100g", Lang.t("г"), string(levels, "sugars"));
+        nutrient(card, Lang.t("Сол"), values, "salt_100g", Lang.t("г"), string(levels, "salt"));
+        nutrient(card, Lang.t("Белтъчини"), values, "proteins_100g", Lang.t("г"), "");
     }
 
     private void nutrient(LinearLayout card, String name, JSONObject values, String key, String unit, String level) {
@@ -464,35 +488,35 @@ public class MainActivity extends Activity {
         boolean missing = Double.isNaN(value);
         String note = "";
         int color = TEXT;
-        if (!missing && level.equals("low")) { note = "  ниско"; color = GREEN; }
-        if (!missing && level.equals("moderate")) { note = "  средно"; color = AMBER; }
-        if (!missing && level.equals("high")) { note = "  високо"; color = RED; }
+        if (!missing && level.equals("low")) { note = Lang.t("  ниско"); color = GREEN; }
+        if (!missing && level.equals("moderate")) { note = Lang.t("  средно"); color = AMBER; }
+        if (!missing && level.equals("high")) { note = Lang.t("  високо"); color = RED; }
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, dp(5), 0, dp(5));
         row.addView(text(name, 15, TEXT, false), new LinearLayout.LayoutParams(0, -2, 1));
-        String amount = missing ? "няма данни" : number(value) + " " + unit + note;
+        String amount = missing ? Lang.t("няма данни") : number(value) + " " + unit + note;
         row.addView(text(amount, 15, missing ? GRAY : color, !missing));
         card.addView(row);
     }
 
     private void showAllergens(JSONObject p) {
         LinearLayout card = card(results);
-        card.addView(heading("Алергени"));
+        card.addView(heading(Lang.t("Алергени")));
         List<String> contains = allergens(p.optJSONArray("allergens_tags"));
         List<String> traces = allergens(p.optJSONArray("traces_tags"));
         if (contains.isEmpty()) {
-            card.addView(text("Няма въведени данни. Това не означава, че продуктът е без алергени.", 15, TEXT, false));
+            card.addView(text(Lang.t("Няма въведени данни. Това не означава, че продуктът е без алергени."), 15, TEXT, false));
         } else {
-            card.addView(text("Съдържа: " + join(contains), 15, RED, true));
+            card.addView(text(Lang.t("Съдържа: ") + join(contains), 15, RED, true));
         }
-        if (!traces.isEmpty()) card.addView(text("Може да съдържа следи от: " + join(traces), 15, AMBER, false));
+        if (!traces.isEmpty()) card.addView(text(Lang.t("Може да съдържа следи от: ") + join(traces), 15, AMBER, false));
     }
 
     private static List<String> allergens(JSONArray tags) {
         List<String> list = new ArrayList<>();
         for (int i = 0; tags != null && i < tags.length(); i++) {
             String tag = tags.optString(i);
-            String name = ALLERGENS.get(tag);
+            String name = Lang.english ? null : ALLERGENS.get(tag);
             list.add(name != null ? name : tag.replaceFirst("^[a-z]{2}:", "").replace('-', ' '));
         }
         return list;
@@ -500,13 +524,13 @@ public class MainActivity extends Activity {
 
     private void showAdditives(JSONObject p, Score score) {
         JSONArray tags = p.optJSONArray("additives_tags");
-        JSONArray names = p.optJSONArray("additives_tags_bg");
+        JSONArray names = p.optJSONArray(Lang.english ? "additives_tags_en" : "additives_tags_bg");
         LinearLayout card = card(results);
         int count = tags == null ? 0 : tags.length();
-        card.addView(heading(count == 0 ? "Добавки" : "Добавки (" + count + ")"));
+        card.addView(heading(count == 0 ? Lang.t("Добавки") : Lang.t("Добавки (") + count + ")"));
         if (count == 0) {
             boolean known = !string(p, "ingredients_text").isEmpty();
-            card.addView(text(known ? "Не са открити добавки в посочените съставки." : "Няма данни.", 15, TEXT, false));
+            card.addView(text(known ? Lang.t("Не са открити добавки в посочените съставки.") : Lang.t("Няма данни."), 15, TEXT, false));
             return;
         }
         for (int i = 0; i < count; i++) {
@@ -520,121 +544,136 @@ public class MainActivity extends Activity {
             line.setPadding(0, dp(3), 0, dp(3));
             card.addView(line);
         }
-        card.addView(text("В червено са добавките от списъка с рискови съставки.", 13, MUTED, false));
+        card.addView(text(Lang.t("В червено са добавките от списъка с рискови съставки."), 13, MUTED, false));
     }
 
     // ---------- Съставки и превод ----------
 
+    /** Съставките едновременно на двата езика; липсващият текст се превежда. */
     private void showIngredients(int id, JSONObject p) {
         LinearLayout card = card(results);
-        card.addView(heading("Съставки"));
+        card.addView(heading(Lang.t("Съставки")));
+        String language = string(p, "lang");
+        String original = string(p, "ingredients_text");
+        String bulgarian = string(p, "ingredients_text_bg");
+        String english = string(p, "ingredients_text_en");
+        if (bulgarian.isEmpty() && language.equals("bg")) bulgarian = original;
+        if (english.isEmpty() && language.equals("en")) english = original;
+        if (!english.isEmpty()) { language = "en"; original = english; }
+        else if (!bulgarian.isEmpty()) { language = "bg"; original = bulgarian; }
+        if (original.isEmpty()) {
+            card.addView(text(Lang.t("Няма въведени съставки за този продукт."), 15, TEXT, false));
+            return;
+        }
+        TextView first = ingredientBlock(card, Lang.english ? "English" : "Български");
+        TextView second = ingredientBlock(card, Lang.english ? "Български" : "English");
+        TextView inEnglish = Lang.english ? first : second;
+        TextView inBulgarian = Lang.english ? second : first;
+        inEnglish.setText(english.isEmpty() ? "…" : clean(english));
+        inBulgarian.setText(bulgarian.isEmpty() ? "…" : clean(bulgarian));
+        if (!english.isEmpty() && !bulgarian.isEmpty()) return;
+
+        final String shown = clean(original);
+        if (english.isEmpty() && bulgarian.isEmpty()) ingredientBlock(card, language.toUpperCase(Locale.ROOT)).setText(shown);
+        TextView status = text("", 13, MUTED, false);
+        status.setPadding(0, dp(8), 0, 0);
+        card.addView(status);
+        String source = TranslateLanguage.fromLanguageTag(language);
+        if (source == null) {
+            status.setText(Lang.t("За този език няма автоматичен превод."));
+            return;
+        }
+        List<String> targets = new ArrayList<>();
+        List<TextView> views = new ArrayList<>();
+        if (bulgarian.isEmpty()) { targets.add(TranslateLanguage.BULGARIAN); views.add(inBulgarian); }
+        if (english.isEmpty()) { targets.add(TranslateLanguage.ENGLISH); views.add(inEnglish); }
+        // Английският е вграден в преводача и не се изтегля.
+        List<String> models = new ArrayList<>(targets);
+        models.add(source);
+        models.remove(TranslateLanguage.ENGLISH);
+        status.setText(Lang.t("Превежда се…"));
+        checkModels(id, models, 0, ready -> {
+            if (ready) {
+                translate(id, source, targets, shown, views, status);
+            } else {
+                offerDownload(id, source, targets, shown, views, status, card);
+            }
+        });
+    }
+
+    private TextView ingredientBlock(LinearLayout card, String language) {
+        TextView label = text(language, 13, GREEN, true);
+        label.setPadding(0, dp(6), 0, dp(2));
+        card.addView(label);
         TextView body = text("", 15, TEXT, false);
         body.setLineSpacing(0, 1.2f);
         body.setTextIsSelectable(true);
         card.addView(body);
-
-        String language = string(p, "lang");
-        String bulgarian = string(p, "ingredients_text_bg");
-        if (bulgarian.isEmpty() && language.equals("bg")) bulgarian = string(p, "ingredients_text");
-        if (!bulgarian.isEmpty()) {
-            body.setText(clean(bulgarian));
-            return;
-        }
-        String original = string(p, "ingredients_text_en");
-        if (!original.isEmpty()) {
-            language = "en";
-        } else {
-            original = string(p, "ingredients_text");
-        }
-        if (original.isEmpty()) {
-            body.setText("Няма въведени съставки за този продукт.");
-            return;
-        }
-        final String shown = clean(original);
-        body.setText(shown);
-        String source = TranslateLanguage.fromLanguageTag(language);
-        TextView status = text("", 13, MUTED, false);
-        status.setPadding(0, dp(8), 0, 0);
-        card.addView(status);
-        if (source == null) {
-            status.setText("За този език няма автоматичен превод.");
-            return;
-        }
-        status.setText("Превежда се…");
-        checkModels(id, source, ready -> {
-            if (ready) {
-                translate(id, source, shown, body, status);
-            } else {
-                offerDownload(id, source, shown, body, status, card);
-            }
-        });
+        return body;
     }
 
     private interface Ready { void result(boolean ready); }
 
-    private void checkModels(int id, String source, Ready callback) {
-        RemoteModelManager manager = RemoteModelManager.getInstance();
-        manager.isModelDownloaded(model(TranslateLanguage.BULGARIAN)).addOnCompleteListener(first -> {
+    private void checkModels(int id, List<String> models, int index, Ready callback) {
+        if (index == models.size()) {
+            callback.result(true);
+            return;
+        }
+        TranslateRemoteModel model = new TranslateRemoteModel.Builder(models.get(index)).build();
+        RemoteModelManager.getInstance().isModelDownloaded(model).addOnCompleteListener(check -> {
             if (id != requestId) return;
-            if (!first.isSuccessful() || !first.getResult()) {
-                callback.result(false);
-            } else if (source.equals(TranslateLanguage.ENGLISH)) {
-                callback.result(true);
-            } else {
-                manager.isModelDownloaded(model(source)).addOnCompleteListener(second -> {
-                    if (id == requestId) callback.result(second.isSuccessful() && second.getResult());
-                });
-            }
+            if (check.isSuccessful() && check.getResult()) checkModels(id, models, index + 1, callback);
+            else callback.result(false);
         });
     }
 
-    private static TranslateRemoteModel model(String language) {
-        return new TranslateRemoteModel.Builder(language).build();
-    }
-
-    private void offerDownload(int id, String source, String original, TextView body, TextView status, LinearLayout card) {
-        status.setText("За превод на български е нужен езиков пакет.");
-        Button download = button("Преведи на български", GREEN, Color.WHITE);
+    private void offerDownload(int id, String source, List<String> targets, String original, List<TextView> views,
+                               TextView status, LinearLayout card) {
+        status.setText(Lang.t("За превод е нужен езиков пакет."));
+        Button download = button(Lang.t("Преведи съставките"), GREEN, Color.WHITE);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
         params.topMargin = dp(10);
         card.addView(download, params);
         download.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("Изтегляне на езиков пакет")
-                .setMessage("Еднократно ще се изтеглят около 30 MB за всеки нужен език. По-добре използвай Wi-Fi. "
-                        + "След това преводът става на самия телефон.")
-                .setNegativeButton("Отказ", null)
-                .setPositiveButton("Изтегли", (dialog, which) -> {
+                .setTitle(Lang.t("Изтегляне на езиков пакет"))
+                .setMessage(Lang.t("Еднократно ще се изтеглят около 30 MB за всеки нужен език. По-добре използвай Wi-Fi. ")
+                        + Lang.t("След това преводът става на самия телефон."))
+                .setNegativeButton(Lang.t("Отказ"), null)
+                .setPositiveButton(Lang.t("Изтегли"), (dialog, which) -> {
                     if (id != requestId) return;
                     card.removeView(download);
-                    status.setText("Изтегля се езиковият пакет… Първия път може да отнеме няколко минути.");
-                    translate(id, source, original, body, status);
+                    status.setText(Lang.t("Изтегля се езиковият пакет… Първия път може да отнеме няколко минути."));
+                    translate(id, source, targets, original, views, status);
                 })
                 .show());
     }
 
-    private void translate(int id, String source, String original, TextView body, TextView status) {
+    private void translate(int id, String source, List<String> targets, String original, List<TextView> views, TextView status) {
         closeTranslator();
-        Translator current = Translation.getClient(new TranslatorOptions.Builder()
-                .setSourceLanguage(source)
-                .setTargetLanguage(TranslateLanguage.BULGARIAN)
-                .build());
-        translator = current;
-        current.downloadModelIfNeeded()
-                .onSuccessTask(done -> current.translate(lowerCapitals(original)))
-                .addOnSuccessListener(translated -> {
-                    if (id != requestId) return;
-                    body.setText(translated);
-                    status.setText("Автоматичен превод с Google Translate, възможни са грешки.\n\nОригинал: " + original);
-                })
-                .addOnFailureListener(error -> {
-                    if (id == requestId) status.setText("Преводът не успя. Провери интернет връзката и свободното място, "
-                            + "после провери продукта отново.");
-                });
+        for (int i = 0; i < targets.size(); i++) {
+            TextView view = views.get(i);
+            Translator current = Translation.getClient(new TranslatorOptions.Builder()
+                    .setSourceLanguage(source)
+                    .setTargetLanguage(targets.get(i))
+                    .build());
+            translators.add(current);
+            current.downloadModelIfNeeded()
+                    .onSuccessTask(done -> current.translate(lowerCapitals(original)))
+                    .addOnSuccessListener(translated -> {
+                        if (id != requestId) return;
+                        view.setText(translated);
+                        status.setText(Lang.t("Автоматичен превод с Google Translate, възможни са грешки."));
+                    })
+                    .addOnFailureListener(error -> {
+                        if (id == requestId) status.setText(Lang.t("Преводът не успя. Провери интернет връзката и свободното място, ")
+                                + Lang.t("после провери продукта отново."));
+                    });
+        }
     }
 
     private void closeTranslator() {
-        if (translator != null) translator.close();
-        translator = null;
+        for (Translator translator : translators) translator.close();
+        translators.clear();
     }
 
     private static String clean(String value) {
@@ -659,7 +698,7 @@ public class MainActivity extends Activity {
 
     static String number(double value) {
         String text = String.format(Locale.ROOT, "%.2f", value);
-        return text.replaceFirst("\\.?0+$", "").replace('.', ',');
+        return text.replaceFirst("\\.?0+$", "").replace('.', Lang.english ? '.' : ',');
     }
 
     private static String join(List<String> items) {
