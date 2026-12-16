@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
  * Превръщането в 0–100 е на приложението. Изчислява се само от истински стойности, не от приблизителни.
  */
 final class Nutrition {
+    private static final int ORGANIC = 10;
     private static final double[] ENERGY = {335, 670, 1005, 1340, 1675, 2010, 2345, 2680, 3015, 3350};
     private static final double[] SUGARS = {3.4, 6.8, 10, 14, 17, 20, 24, 27, 31, 34, 37, 41, 44, 48, 51};
     private static final double[] PROTEINS = {2.4, 4.8, 7.2, 9.6, 12, 14, 17};
@@ -42,7 +43,9 @@ final class Nutrition {
         }
     }
 
-    final int value;
+    int value;
+    /** Взета е готовата буква от базата. */
+    private boolean ready;
     private boolean drink;
     /** Оценката преди минусите и плюсовете; смислена е само ако има parts. */
     int start;
@@ -50,6 +53,7 @@ final class Nutrition {
     final List<Part> parts = new ArrayList<>();
     /** Белтъчините не помагат на оценката, защото минусите са твърде много. */
     boolean proteinIgnored;
+    private boolean organic;
     final List<String> good = new ArrayList<>();
     final List<String> bad = new ArrayList<>();
     /** Няма данни за фибрите: оценката може да е малко по-ниска от истинската. */
@@ -61,7 +65,21 @@ final class Nutrition {
     }
 
     /** Връща null, ако няма достатъчно данни. */
-    static Nutrition of(JSONObject values, List<String> categories, String name, String ingredients, String grade) {
+    static Nutrition of(JSONObject values, List<String> categories, String name, String ingredients, String grade, boolean organic) {
+        Nutrition result = of(values, categories, name, ingredients, grade);
+        if (result == null || !organic) return result;
+        // Био бонусът е избор на приложението, не е част от Nutri-Score.
+        if (result.ready) result.start = result.value;
+        Part part = new Part("Био производство", "", 0, true);
+        part.change = Math.min(100, result.value + ORGANIC) - result.value;
+        result.value += part.change;
+        result.parts.add(part);
+        result.good.add(Lang.t("био производство"));
+        result.organic = true;
+        return result;
+    }
+
+    private static Nutrition of(JSONObject values, List<String> categories, String name, String ingredients, String grade) {
         double energy = values.optDouble("energy-kj_100g", values.optDouble("energy-kcal_100g") * 4.184);
         double sugars = values.optDouble("sugars_100g");
         double saturated = values.optDouble("saturated-fat_100g");
@@ -73,7 +91,10 @@ final class Nutrition {
         // За мазнини и ядки формулата е друга; там се ползва готовата буква от базата.
         if (missing || energy > 3000 || FATS.matcher(tags).find()) {
             int place = grade.length() == 1 ? "abcde".indexOf(grade) : -1;
-            return place < 0 ? null : new Nutrition(new int[]{90, 72, 55, 33, 11}[place], false);
+            if (place < 0) return null;
+            Nutrition letter = new Nutrition(new int[]{90, 72, 55, 33, 11}[place], false);
+            letter.ready = true;
+            return letter;
         }
         boolean drink = categories.contains("en:beverages");
         double fruit = values.optDouble("fruits-vegetables-legumes-estimate-from-ingredients_100g", 0);
@@ -144,13 +165,14 @@ final class Nutrition {
 
     /** Какво означава оценката, с думи. */
     String summary() {
-        if (parts.isEmpty()) return Lang.t("За този продукт е взета готовата оценка Nutri-Score от базата.");
+        String bonus = organic ? "\n\n" + Lang.t("Био производство: +10 точки, най-много до 100. Бонусът е избор на приложението, не е част от Nutri-Score.") : "";
+        if (ready) return Lang.t("За този продукт е взета готовата оценка Nutri-Score от базата.") + bonus;
         return Lang.t("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.") + " "
                 + Lang.t("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.")
                 + "\n\n" + Lang.t(start == 100 ? "Водата получава 100."
                 : drink ? "Защо започва от 68: толкова получава напитка без нито един минус. Нагоре я вдигат белтъчините, фибрите и плодовете. Само водата получава 100."
                 : "Защо започва от 80, а не от 100: толкова получава храна без нито един минус. До 100 я вдигат белтъчините, фибрите, плодовете и зеленчуците.")
-                + (proteinIgnored ? "\n\n" + Lang.t("Защо белтъчините са 0: при толкова много минуси формулата Nutri-Score не ги признава.") : "");
+                + (proteinIgnored ? "\n\n" + Lang.t("Защо белтъчините са 0: при толкова много минуси формулата Nutri-Score не ги признава.") : "") + bonus;
     }
 
     private static String grams(double value) {

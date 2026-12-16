@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
 
     private static final String FIELDS = "product_name,product_name_bg,product_name_en,brands,lang,ingredients_text,"
             + "ingredients_text_bg,ingredients_text_en,ingredients,additives_tags,ingredients_analysis_tags,nova_group,"
-            + "nutriments,nutrient_levels,categories_tags,image_front_small_url,image_ingredients_url,nutriscore_grade";
+            + "nutriments,nutrient_levels,categories_tags,labels_tags,image_front_small_url,image_ingredients_url,nutriscore_grade";
     private static final int PHOTO_REQUEST = 7101;
     private static final int CAMERA_REQUEST = 7102;
 
@@ -328,6 +328,7 @@ public class MainActivity extends Activity {
         double[] amounts = {label.sugars, label.saturated, label.salt, label.energy, label.proteins, label.fibre};
         for (int i = 0; i < keys.length; i++) if (!Double.isNaN(amounts[i])) values.put(keys[i], amounts[i]);
         product.put("nutriments", values);
+        if (label.organic) product.put("labels_tags", new JSONArray().put("en:organic"));
     }
 
     private JSONObject saved(String code) {
@@ -509,7 +510,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.5 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.6 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -572,7 +573,7 @@ public class MainActivity extends Activity {
         }
         showAdditives(Additives.find(list(p, "additives_tags"), ingredients));
         showNutrition(Nutrition.of(values, list(p, "categories_tags"), string(p, "product_name") + " " + string(p, "product_name_bg"), ingredients,
-                string(p, "nutriscore_grade")), values);
+                string(p, "nutriscore_grade"), list(p, "labels_tags").contains("en:organic") || list(p, "labels_tags").contains("en:eu-organic")), values);
         showIngredients(id, p);
         if (!p.optBoolean("from_photo") && (understood || !score.harmful.isEmpty())) {
             LinearLayout card = card(Color.WHITE);

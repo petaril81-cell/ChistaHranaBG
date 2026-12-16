@@ -111,6 +111,10 @@ final class Lang {
         ENGLISH.put("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна.", "No data on calories, protein and the other values. Photograph the nutrition table to calculate it.");
         ENGLISH.put("За оценката липсва само:", "Only this is missing for the score:");
         ENGLISH.put("Снимай таблицата пак, останалото вече е запазено.", "Photograph the table again, the rest is already saved.");
+        ENGLISH.put("Био производство", "Organic");
+        ENGLISH.put("био производство", "organic");
+        ENGLISH.put("Био производство: +10 точки, най-много до 100. Бонусът е избор на приложението, не е част от Nutri-Score.",
+                "Organic: +10 points, up to 100 at most. The bonus is this app's own choice, not part of Nutri-Score.");
         ENGLISH.put("Камерата не е разрешена", "The camera is not allowed");
         ENGLISH.put("За да снимаш опаковката, отвори настройките → Разрешения → Камера и я разреши.", "To photograph the pack, open settings → Permissions → Camera and allow it.");
         ENGLISH.put("Отвори настройките", "Open settings");

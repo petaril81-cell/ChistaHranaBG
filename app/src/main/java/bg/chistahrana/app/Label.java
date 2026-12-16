@@ -49,6 +49,11 @@ final class Label {
     private static final String LATIN = "ABCEHKMOPTXYaceopxykmuTbHB";
     private static final String CYRILLIC = "АВСЕНКМОРТХУасеорхукмиТьНВ";
 
+    /** Код на контролния орган (BG-BIO-07, DE-ÖKO-001) или изречението за биологично земеделие: без сертификат са забранени в ЕС. */
+    private static final Pattern ORGANIC = Pattern.compile("(?<!\\p{L})\\p{L}{2}\\s?-\\s?(?:bio|био|öko|oko|eko|eco|org)\\s?-\\s?\\d{2,3}(?!\\d)|"
+            + "биологично\\s+(?:земеделие|производство)|organic\\s+(?:farming|agriculture|production)|(?:ökologische|biologische)[mnr]?\\s+(?:landbau|anbau|landwirtschaft)|"
+            + "agriculture\\s+biologique|agricoltura\\s+biologica|agricultura\\s+ecol[óo]gica|agricultur[ăa]\\s+ecologic[ăa]", FLAGS);
+
     private static final Pattern WEAK_END = Pattern.compile("^(?:най|годен|срок|нет|произв|вносител|дистрибутор|best|net|produced|manufactured|distributed)", FLAGS);
     private static final Pattern BULGARIAN = Pattern.compile("(?<!\\p{L})(?:съставки(?:те)?|състав)(?!\\p{L})\\s*[:;.]?\\s*", FLAGS);
     private static final Pattern ANY = any();
@@ -114,6 +119,7 @@ final class Label {
     /** Намерена ли е думата „Съставки“. */
     boolean titled;
     boolean drink;
+    final boolean organic;
     /** Целият прочетен текст, ред по ред. */
     final String all;
     double sugars = Double.NaN;
@@ -126,6 +132,7 @@ final class Label {
 
     Label(Ocr.Result recognized) {
         String rows = letters(recognized.rows);
+        organic = ORGANIC.matcher(rows).find() || ORGANIC.matcher(letters(recognized.blocks)).find();
         all = rows.replace(String.valueOf(Ocr.UNCLEAR), "").replaceAll("\\s+", " ").trim();
         double[] text = {energy(rows), amount(rows, FAT), amount(rows, SATURATED), amount(rows, CARBS), amount(rows, SUGARS),
                 amount(rows, POLYOLS), amount(rows, FIBRE), amount(rows, PROTEINS), amount(rows, SALT)};
