@@ -484,7 +484,8 @@ final class Ocr {
         if (Math.max(a.height, b.height) > 1.8 * small) return false;
         double gapX = Math.max(a.left, b.left) - Math.min(a.left + a.width, b.left + b.width);
         double gapY = Math.max(a.top, b.top) - Math.min(a.top + a.height, b.top + b.height);
-        boolean sameRow = gapY < -0.5 * small && gapX < 1.2 * small;
+        // Правоъгълниците вече са разширени, затова и допрян край значи разстояние: повече от това е друга колона.
+        boolean sameRow = gapY < -0.5 * small && gapX < 0;
         boolean below = gapY < 0.6 * small && -gapX > 0.3 * Math.min(a.width, b.width);
         return sameRow || below;
     }

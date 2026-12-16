@@ -18,6 +18,10 @@ final class Label {
             + "производител|вносител|дистрибутор|may contain|nutrition|store in|keep in|best before|net w|produced|manufactured|distributed|"
             + "kann spuren|n[äa]hrwert|peut contenir|valeurs nutri|puede contener|informaci[óo]n nutri|pu[òo] contenere|valori nutri|poate con[țt]ine|"
             + "mo[żz]e zawiera[ćc]|warto[śs][ćc] od[żz]yw|m[ůu][žz]e obsahovat|m[ôo][žz]e obsahova[ťt]|v[ýy][žz]ivov|может содержать|пищевая ценность|\\p{IsGreek}{4,}").replace(" ", "\\s+"), FLAGS);
+    /** Производител, телефон, сайт и дълги номера, попаднали между съставките. */
+    private static final Pattern NOISE = Pattern.compile("произведено\\s+в\\s+българия|(?:produced|made)\\s+in\\s+bulgaria\\.?|"
+            + "(?:тел|tel|phone|факс|fax)\\s*[.:]+\\s*[+\\d][\\d\\s/()-]{5,},?|\\+359[\\d\\s/()-]{6,},?|(?:https?://)?www\\.[\\w.-]+|"
+            + "[\\w.-]+@[\\w.-]+|(?<![\\d,.])\\d[\\d ]{8,}\\d(?![\\d,.%])", FLAGS);
     /** Чести думи от съставките: в тях се поправят една-две сгрешени букви. */
     private static final String[] WORDS = ("съставки растителна растително растителни мазнина мазнини палмова палмово палмов палмоядкова хидрогенирана хидрогенирани "
             + "частично слънчогледово рапично пшенично брашно царевично царевична нишесте захар глюкозен глюкозо фруктозен сироп декстроза малтодекстрин "
@@ -76,8 +80,8 @@ final class Label {
             for (String block : letters(recognized.blocks).split("\\n\\n")) if (block.length() > best.length()) best = block;
             language = best.matches("(?s).*\\p{IsCyrillic}.*") ? "bg" : "en";
         }
-        // Надпис от съседната колона, който не е край на списъка.
-        best = Pattern.compile("произведено\\s+в\\s+българия", FLAGS).matcher(best).replaceAll(" ");
+        // Надписи от съседната колона, които не са край на списъка.
+        best = NOISE.matcher(best).replaceAll(" ");
         Matcher end = END.matcher(best);
         boolean complete = end.find(Math.min(10, best.length()));
         if (complete) best = best.substring(0, end.start());
@@ -112,12 +116,10 @@ final class Label {
         while (word.find()) {
             String value = word.group();
             if (value.matches(".*\\p{IsCyrillic}.*") && value.matches(".*\\p{IsLatin}.*")) {
-                StringBuilder fixed = new StringBuilder();
-                for (char c : value.toCharArray()) {
-                    int i = LATIN.indexOf(c);
-                    fixed.append(i < 0 ? c : CYRILLIC.charAt(i));
-                }
-                value = fixed.toString();
+                // Ако всички кирилски букви имат латински двойник, а обратното не е вярно, думата е латинска.
+                String latin = swap(value, CYRILLIC, LATIN);
+                String cyrillic = swap(value, LATIN, CYRILLIC);
+                value = latin.matches("\\p{IsLatin}+") && !cyrillic.matches("\\p{IsCyrillic}+") ? latin : cyrillic;
             }
             // В българския „ь“ стои само пред „о“.
             value = value.replaceAll("ь(?![оО])(?=\\p{L})", "ъ");
@@ -126,6 +128,15 @@ final class Label {
         word.appendTail(out);
         // Знакът % понякога се разчита като 96: "2596" вместо "25%".
         return out.toString().replaceAll("(?<![eеEЕ]\\s)(?<![\\p{L}\\d.,-])(\\d{1,2}(?:[.,]\\d)?)\\s?96(?!\\d)", "$1%");
+    }
+
+    private static String swap(String value, String from, String to) {
+        StringBuilder swapped = new StringBuilder();
+        for (char c : value.toCharArray()) {
+            int i = from.indexOf(c);
+            swapped.append(i < 0 ? c : to.charAt(i));
+        }
+        return swapped.toString();
     }
 
     private static String correct(String text) {
