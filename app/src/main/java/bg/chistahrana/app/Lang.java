@@ -66,12 +66,21 @@ final class Lang {
         ENGLISH.put("високо съдържание", "high");
         ENGLISH.put("средно съдържание", "medium");
         ENGLISH.put("Няма интернет връзка. Опитай отново.", "No internet connection. Try again.");
-        ENGLISH.put("Няма данни за съставките на този продукт в безплатните бази.", "The free databases have no ingredients for this product.");
         ENGLISH.put("Данни: Open Food Facts и USDA, може да са непълни. При алергия гледай етикета. Оценката е ориентировъчна, не е медицински съвет.", "Data: Open Food Facts and USDA, may be incomplete. If you have an allergy, check the label. The score is a guide, not medical advice.");
-        ENGLISH.put("Съставките не са достатъчно ясни за оценка.", "The ingredients are not clear enough to score.");
         ENGLISH.put("от 0 до 100", "out of 100");
         ENGLISH.put("Съставките не са въведени в базата.", "The ingredients are not in the database.");
         ENGLISH.put("✓ Няма открити вредни съставки", "✓ No harmful ingredients found");
         ENGLISH.put("⚠ Вредно в този продукт", "⚠ Harmful in this product");
+        ENGLISH.put("На телефона няма приложение за камера.", "This phone has no camera app.");
+        ENGLISH.put("Чета съставките…", "Reading the ingredients…");
+        ENGLISH.put("Снимката не се чете добре", "The photo is hard to read");
+        ENGLISH.put("Снимай само съставките: отблизо, на светло, без отблясъци и изчакай камерата да фокусира.", "Photograph only the ingredients: up close, in good light, without glare, and wait for the camera to focus.");
+        ENGLISH.put("Снимай съставките", "Photograph the ingredients");
+        ENGLISH.put("Този продукт го няма в базите", "This product is not in the databases");
+        ENGLISH.put("Снимай съставките на опаковката и ще го оценя веднага. Следващия път е нужен само баркодът.", "Photograph the ingredients on the pack to get a score right away. Next time the barcode is enough.");
+        ENGLISH.put("Съставките в базата не са ясни", "The ingredients in the database are unclear");
+        ENGLISH.put("Прочетено от снимка. Част от текста не е съвсем ясна, сравни с опаковката.", "Read from a photo. Part of the text is not fully clear, compare it with the pack.");
+        ENGLISH.put("Прочетено от снимка. Ако нещо не съвпада с опаковката, снимай пак.", "Read from a photo. If something does not match the pack, take the photo again.");
+        ENGLISH.put("Снимай пак", "Take another photo");
     }
 }

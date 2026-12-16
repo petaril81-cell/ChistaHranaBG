@@ -1,0 +1,176 @@
+package bg.chistahrana.app;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Намира съставките и хранителните стойности в текста, разчетен от снимка на опаковка. */
+final class Label {
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    /** Как започва списъкът със съставки и на кой език е. По-предните се предпочитат. */
+    private static final String[][] STARTS = {
+            {"bg", "съставки(?:те)?|състав"}, {"en", "ingredients"}, {"de", "zutaten"}, {"fr", "ingr[ée]dients"}, {"es", "ingredientes"},
+            {"it", "ingredienti"}, {"ro", "ingrediente"}, {"pl", "sk[łl]adniki"}, {"cs", "slo[žz]en[íi]"}, {"sk", "zlo[žz]enie"},
+            {"hu", "[öo]sszetev[őo]k"}, {"hr", "sastojci"}, {"sl", "sestavine"}, {"nl", "ingredi[ëe]nten"}, {"sv", "ingredienser"},
+            {"tr", "[iİ]çindekiler"}, {"mk", "состојки"}, {"ru", "состав"}, {"uk", "склад"}};
+    private static final Pattern END = Pattern.compile(("може да съдържа|възможно е да съдържа|да се съхранява|съхранява(?:й|не)|"
+            + "(?:средн\\p{L}+ )?хранителн\\p{L}+ (?:информация|стойност|състав)|най.?добър|годен до|срок на годност|нетно|нето |произве(?:ден|жда)|"
+            + "производител|вносител|дистрибутор|may contain|nutrition|store in|keep in|best before|net w|produced|manufactured|distributed|"
+            + "kann spuren|n[äa]hrwert|peut contenir|valeurs nutri|puede contener|informaci[óo]n nutri|pu[òo] contenere|valori nutri|poate con[țt]ine|"
+            + "mo[żz]e zawiera[ćc]|warto[śs][ćc] od[żz]yw|m[ůu][žz]e obsahovat|m[ôo][žz]e obsahova[ťt]|v[ýy][žz]ivov|может содержать|пищевая ценность").replace(" ", "\\s+"), FLAGS);
+    /** Чести думи от съставките: в тях се поправят една-две сгрешени букви. */
+    private static final String[] WORDS = ("съставки растителна растително растителни мазнина мазнини палмова палмово палмов палмоядкова хидрогенирана хидрогенирани "
+            + "частично слънчогледово рапично пшенично брашно царевично царевична нишесте захар глюкозен глюкозо фруктозен сироп декстроза малтодекстрин "
+            + "суроватка обезмаслено пълномаслено пълномаслена мляко сухо прах какао какаова какаово маса шоколад лешници фъстъци фъстъчена бадеми "
+            + "емулгатор емулгатори лецитин лецитини соев соева слънчогледов набухвател набухватели бикарбонат амониев натриев калиев стабилизатор "
+            + "стабилизатори консервант консерванти антиоксидант антиоксиданти нитрит нитрат сорбат бензоат оцветител оцветители аромат аромати ароматизант "
+            + "подправки регулатор киселинност киселина лимонена аскорбинова сгъстител сгъстители овкусител подсладител подсладители аспартам "
+            + "малтитол сорбитол свинско телешко говеждо пилешко пуешко месо сланина протеин глутен екстракт яйца яйчен белтъчини наситени захари").split(" ");
+    private static final String LATIN = "ABCEHKMOPTXYaceopxykmuTbHB";
+    private static final String CYRILLIC = "АВСЕНКМОРТХУасеорхукмиТьНВ";
+
+    /** Списъкът със съставки; празен, ако няма такъв. */
+    String ingredients = "";
+    String language = "bg";
+    /** Колко реда са неясни и дали списъкът изглежда прекъснат. */
+    int unclear;
+    int lines;
+    /** Намерена ли е думата „Съставки“. */
+    boolean titled;
+    boolean drink;
+    double sugars = Double.NaN;
+    double saturated = Double.NaN;
+    double salt = Double.NaN;
+
+    Label(Ocr.Result recognized) {
+        String rows = letters(recognized.rows);
+        sugars = amount(rows, "захари|sugars?|zucker|sucres|az[úu]cares|zuccheri|zaharuri|cukry", 100);
+        saturated = amount(rows, "наситени(?: мастни киселини| мазнини)?|saturates?|saturated(?: fat)?|ges[äa]ttigte fetts[äa]uren|satur[ée]s|saturadas|saturi|saturate|nasycone", 100);
+        salt = amount(rows, "сол|salt|salz|sel|sal|sale|sare|s[óo]l|s[ůu]l", 100);
+        drink = Pattern.compile("100\\s?(?:мл|ml)(?!\\p{L})", FLAGS).matcher(rows).find();
+
+        String best = "";
+        for (String[] start : STARTS) {
+            // След думата трябва да има двоеточие или нов ред, за да не се хване от изречение.
+            Pattern title = Pattern.compile("(?<!\\p{L})(?:" + start[1] + ")(?!\\p{L})\\s*[:;.]?\\s*", FLAGS);
+            for (String block : letters(recognized.blocks).split("\\n\\n")) {
+                Matcher matcher = title.matcher(block);
+                if (!matcher.find()) continue;
+                String found = block.substring(matcher.end());
+                if (found.length() > best.length()) {
+                    best = found;
+                    // Неяснотата е отбелязана пред реда, в който е заглавието.
+                    int line = block.lastIndexOf('\n', matcher.start()) + 1;
+                    if (block.charAt(line) == Ocr.UNCLEAR) best = Ocr.UNCLEAR + best;
+                }
+            }
+            if (best.length() >= 15) {
+                language = start[0];
+                titled = true;
+                break;
+            }
+            best = "";
+        }
+        if (!titled) {
+            for (String block : letters(recognized.blocks).split("\\n\\n")) if (block.length() > best.length()) best = block;
+            language = best.matches("(?s).*\\p{IsCyrillic}.*") ? "bg" : "en";
+        }
+        Matcher end = END.matcher(best);
+        boolean complete = end.find(Math.min(10, best.length()));
+        if (complete) best = best.substring(0, end.start());
+        for (String line : best.split("\\n")) {
+            if (line.trim().isEmpty()) continue;
+            lines++;
+            if (line.indexOf(Ocr.UNCLEAR) >= 0) unclear++;
+        }
+        best = best.replace(String.valueOf(Ocr.UNCLEAR), "").replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{Ll})", "").replaceAll("\\s+", " ").trim();
+        if (!complete && (best.endsWith(",") || best.endsWith("-") || best.endsWith(":")
+                || count(best, '(') > count(best, ')'))) unclear++;
+        ingredients = correct(best);
+    }
+
+    /** Ако много от редовете са неясни, оценката би била подвеждаща. */
+    boolean clear() {
+        return ingredients.length() >= 10 && unclear * 4 <= lines;
+    }
+
+    private static int count(String text, char c) {
+        int count = 0;
+        for (int i = 0; i < text.length(); i++) if (text.charAt(i) == c) count++;
+        return count;
+    }
+
+    /** Поправя смесени латински и кирилски букви в една дума. */
+    private static String letters(String text) {
+        Matcher word = Pattern.compile("\\p{L}+").matcher(text);
+        StringBuffer out = new StringBuffer();
+        while (word.find()) {
+            String value = word.group();
+            if (value.matches(".*\\p{IsCyrillic}.*") && value.matches(".*\\p{IsLatin}.*")) {
+                StringBuilder fixed = new StringBuilder();
+                for (char c : value.toCharArray()) {
+                    int i = LATIN.indexOf(c);
+                    fixed.append(i < 0 ? c : CYRILLIC.charAt(i));
+                }
+                value = fixed.toString();
+            }
+            // В българския „ь“ стои само пред „о“.
+            value = value.replaceAll("ь(?![оО])(?=\\p{L})", "ъ");
+            word.appendReplacement(out, Matcher.quoteReplacement(value));
+        }
+        word.appendTail(out);
+        // Знакът % понякога се разчита като 96: "2596" вместо "25%".
+        return out.toString().replaceAll("(?<![eеEЕ]\\s)(?<![\\p{L}\\d.,-])(\\d{1,2}(?:[.,]\\d)?)\\s?96(?!\\d)", "$1%");
+    }
+
+    private static String correct(String text) {
+        Matcher word = Pattern.compile("\\p{IsCyrillic}{6,}").matcher(text);
+        StringBuffer out = new StringBuffer();
+        while (word.find()) {
+            String value = word.group().toLowerCase(Locale.ROOT);
+            String closest = null;
+            int least = value.length() >= 9 ? 3 : 2;
+            for (String known : WORDS) {
+                if (known.equals(value)) {
+                    closest = null;
+                    break;
+                }
+                int distance = Math.abs(known.length() - value.length()) >= least || known.length() < 6 ? least : distance(known, value);
+                if (distance < least) {
+                    least = distance;
+                    closest = known;
+                }
+            }
+            word.appendReplacement(out, closest == null ? word.group() : closest);
+        }
+        word.appendTail(out);
+        return out.toString();
+    }
+
+    private static int distance(String a, String b) {
+        int[] row = new int[b.length() + 1];
+        for (int j = 0; j < row.length; j++) row[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            int corner = row[0];
+            row[0] = i;
+            for (int j = 1; j < row.length; j++) {
+                int above = row[j];
+                row[j] = Math.min(Math.min(row[j], row[j - 1]) + 1, corner + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+                corner = above;
+            }
+        }
+        return row[b.length()];
+    }
+
+    /** Първото число в грамове след името; NaN, ако липсва или е невъзможно. */
+    private static double amount(String rows, String name, double most) {
+        Matcher matcher = Pattern.compile("(?<!\\p{L})(?:" + name + ")(?!\\p{L})[\\s:.,/*-]*(?:\\p{L}+[\\s:./*-]+)?[<≤]?\\s*(\\d{1,2}(?:[.,]\\d{1,3})?)\\s*(?:г|g|д|гр)(?!\\p{L})",
+                FLAGS).matcher(rows);
+        if (!matcher.find()) return Double.NaN;
+        String number = matcher.group(1).replace(',', '.');
+        // "045" е "0,45" с изгубена запетая.
+        if (number.matches("0\\d.*")) return Double.NaN;
+        double value = Double.parseDouble(number);
+        return value <= most ? value : Double.NaN;
+    }
+}

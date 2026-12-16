@@ -1,14 +1,21 @@
 package bg.chistahrana.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -17,6 +24,9 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.content.FileProvider;
+
+import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.nl.translate.TranslateLanguage;
 import com.google.mlkit.nl.translate.Translation;
 import com.google.mlkit.nl.translate.Translator;
@@ -25,19 +35,28 @@ import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
-/** Един екран: сканиране на баркод, оценка 0–100, вредните съставки в червено и списък със съставките. */
+/**
+ * Един екран: сканиране на баркод, оценка 0–100, вредните съставки в червено и списък със съставките.
+ * Ако в базите няма съставки, те се четат от снимка на опаковката и се помнят за същия баркод.
+ */
 public class MainActivity extends Activity {
     private static final int GREEN = Color.rgb(31, 122, 77);
     private static final int AMBER = Color.rgb(201, 130, 0);
@@ -47,7 +66,9 @@ public class MainActivity extends Activity {
 
     private static final String FIELDS = "product_name,product_name_bg,product_name_en,brands,lang,ingredients_text,"
             + "ingredients_text_bg,ingredients_text_en,ingredients,additives_tags,ingredients_analysis_tags,nova_group,"
-            + "nutriments,nutrient_levels,categories_tags,image_front_small_url";
+            + "nutriments,nutrient_levels,categories_tags,image_front_small_url,image_ingredients_url";
+    private static final int PHOTO_REQUEST = 7101;
+    private static final int CAMERA_REQUEST = 7102;
 
     private LinearLayout results;
     private Translator translator;
@@ -126,6 +147,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PHOTO_REQUEST) {
+            if (resultCode == RESULT_OK) readPhoto();
+            return;
+        }
         IntentResult scan = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (scan != null && scan.getContents() != null) {
             barcode = scan.getContents();
@@ -136,8 +161,30 @@ public class MainActivity extends Activity {
     // ---------- Зареждане ----------
 
     private void loadProduct() {
-        final int id = ++requestId;
+        final int id = begin("");
         final String code = barcode;
+        new Thread(() -> {
+            try {
+                byte[] body = download("https://world.openfoodfacts.org/api/v2/product/" + code
+                        + ".json?product_type=all&fields=" + FIELDS);
+                JSONObject data = body == null ? null : new JSONObject(new String(body, StandardCharsets.UTF_8));
+                JSONObject found = Usda.complete(code,
+                        data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product"));
+                JSONObject product = found == null ? new JSONObject() : found;
+                complete(code, product);
+                onScreen(id, () -> showProduct(id, product));
+            } catch (IOException | JSONException e) {
+                JSONObject saved = saved(code);
+                onScreen(id, () -> {
+                    if (saved != null) showProduct(id, saved);
+                    else message(Lang.t("Няма интернет връзка. Опитай отново."));
+                });
+            }
+        }).start();
+    }
+
+    /** Изчиства екрана, показва, че се работи, и връща номера на новата заявка. */
+    private int begin(String words) {
         closeTranslator();
         results.removeAllViews();
         ProgressBar progress = new ProgressBar(this);
@@ -145,18 +192,166 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(56));
         params.topMargin = dp(40);
         results.addView(progress, params);
+        if (!words.isEmpty()) {
+            TextView line = text(words, 18, TEXT, false);
+            line.setGravity(Gravity.CENTER);
+            line.setPadding(0, dp(14), 0, 0);
+            results.addView(line);
+        }
+        return ++requestId;
+    }
+
+    // ---------- Съставки от опаковката ----------
+
+    /** Ако в базите няма съставки: първо запазеното от предишна снимка, после снимката на етикета в самата база. */
+    private void complete(String code, JSONObject product) throws JSONException {
+        JSONObject saved = saved(code);
+        if (saved != null) {
+            merge(product, saved);
+            return;
+        }
+        String photo = string(product, "image_ingredients_url");
+        if (!ingredients(product).isEmpty() || !photo.startsWith("https://")) return;
+        try {
+            byte[] jpeg = download(photo.replaceFirst("\\.\\d+\\.jpg$", ".full.jpg"));
+            Label label = jpeg == null ? null : LabelReader.read(this, jpeg);
+            if (label == null || !label.titled || !label.clear()) return;
+            JSONObject read = fromLabel(label);
+            if (estimate(read).reliable()) merge(product, read);
+        } catch (Exception | OutOfMemoryError e) {
+            // Снимката в базата не върши работа: остава потребителят да снима опаковката.
+        }
+    }
+
+    /** Съставките от етикета заменят тези в базата; измерените стойности в базата остават. */
+    private static void merge(JSONObject product, JSONObject label) throws JSONException {
+        for (String key : new String[]{"ingredients_text_bg", "ingredients_text_en", "ingredients", "additives_tags", "ingredients_analysis_tags"}) {
+            product.remove(key);
+        }
+        JSONObject values = label.getJSONObject("nutriments");
+        JSONObject known = product.optJSONObject("nutriments");
+        for (String key : new String[]{"sugars_100g", "saturated-fat_100g", "salt_100g"}) {
+            if (known != null && known.has(key)) values.put(key, known.get(key));
+        }
+        for (Iterator<String> keys = label.keys(); keys.hasNext(); ) {
+            String key = keys.next();
+            if (!key.equals("categories_tags") || !product.has(key)) product.put(key, label.get(key));
+        }
+    }
+
+    /** Прочетеното от етикета във вида, в който са и данните от Open Food Facts. */
+    private static JSONObject fromLabel(Label label) throws JSONException {
+        JSONObject product = new JSONObject();
+        product.put("ingredients_text", label.ingredients);
+        product.put("lang", label.language);
+        product.put("from_photo", true);
+        product.put("unclear", label.unclear);
+        if (label.drink) product.put("categories_tags", new JSONArray().put("en:beverages"));
+        JSONObject values = new JSONObject();
+        if (!Double.isNaN(label.sugars)) values.put("sugars_100g", label.sugars);
+        if (!Double.isNaN(label.saturated)) values.put("saturated-fat_100g", label.saturated);
+        if (!Double.isNaN(label.salt)) values.put("salt_100g", label.salt);
+        product.put("nutriments", values);
+        String source = TranslateLanguage.fromLanguageTag(label.language);
+        if (label.language.equals("bg") || label.language.equals("en") || source == null) return product;
+        // Пресмятането познава български и английски, затова другите езици първо се превеждат.
+        Translator english = Translation.getClient(new TranslatorOptions.Builder()
+                .setSourceLanguage(source).setTargetLanguage(TranslateLanguage.ENGLISH).build());
+        try {
+            Tasks.await(english.downloadModelIfNeeded(), 90, TimeUnit.SECONDS);
+            product.put("ingredients_text_en",
+                    Tasks.await(english.translate(label.ingredients.toLowerCase(Locale.ROOT)), 30, TimeUnit.SECONDS));
+        } catch (ExecutionException | TimeoutException | InterruptedException e) {
+            // Без превод остават Е-номерата и думите, които се разпознават на всички езици.
+        } finally {
+            english.close();
+        }
+        return product;
+    }
+
+    private JSONObject saved(String code) {
+        String text = getSharedPreferences("labels", Context.MODE_PRIVATE).getString(code, null);
+        try {
+            return text == null ? null : new JSONObject(text);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    private File photo() {
+        return new File(new File(getCacheDir(), "photos"), "label.jpg");
+    }
+
+    private void takePhoto() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
+            return;
+        }
+        File file = photo();
+        file.getParentFile().mkdirs();
+        file.delete();
+        Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".photos", file);
+        Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri);
+        intent.setClipData(ClipData.newRawUri("", uri));
+        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, PHOTO_REQUEST);
+        } catch (ActivityNotFoundException e) {
+            message(Lang.t("На телефона няма приложение за камера."));
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] granted) {
+        super.onRequestPermissionsResult(request, permissions, granted);
+        if (request == CAMERA_REQUEST && granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED) takePhoto();
+    }
+
+    private void readPhoto() {
+        final int id = begin(Lang.t("Чета съставките…"));
+        final String code = barcode;
         new Thread(() -> {
-            try {
-                byte[] body = download("https://world.openfoodfacts.org/api/v2/product/" + code
-                        + ".json?product_type=all&fields=" + FIELDS);
-                JSONObject data = body == null ? null : new JSONObject(new String(body, StandardCharsets.UTF_8));
-                JSONObject product = Usda.complete(code,
-                        data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product"));
-                onScreen(id, () -> showProduct(id, product == null ? new JSONObject() : product));
-            } catch (Exception e) {
-                onScreen(id, () -> message(Lang.t("Няма интернет връзка. Опитай отново.")));
+            boolean good = false;
+            try (InputStream in = new FileInputStream(photo())) {
+                Label label = LabelReader.read(this, LabelReader.bytes(in));
+                if (label.clear()) {
+                    JSONObject read = fromLabel(label);
+                    good = estimate(read).reliable();
+                    if (good) getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(code, read.toString()).apply();
+                }
+            } catch (Exception | OutOfMemoryError e) {
+                good = false;
             }
+            final boolean done = good;
+            onScreen(id, () -> {
+                if (done) loadProduct();
+                else askPhoto(Lang.t("Снимката не се чете добре"), Lang.t("Снимай само съставките: отблизо, на светло, без отблясъци и изчакай камерата да фокусира."));
+            });
         }).start();
+    }
+
+    private void askPhoto(String title, String words) {
+        LinearLayout card = card(Color.WHITE);
+        card.addView(text(title, 19, TEXT, true));
+        TextView line = text(words, 16, TEXT, false);
+        line.setPadding(0, dp(6), 0, dp(14));
+        card.addView(line);
+        Button take = button(Lang.t("Снимай съставките"), GREEN, Color.WHITE, 18);
+        take.setOnClickListener(v -> takePhoto());
+        card.addView(take, new LinearLayout.LayoutParams(-1, dp(56)));
+    }
+
+    private static String ingredients(JSONObject p) {
+        return (string(p, "ingredients_text_bg") + " " + string(p, "ingredients_text_en") + " " + string(p, "ingredients_text")).trim();
+    }
+
+    /** Приблизителни захар, мазнини и сол от съставките. */
+    private static Estimate estimate(JSONObject p) {
+        Estimate estimate = Estimate.fromDatabase(p.optJSONArray("ingredients"));
+        for (String key : new String[]{"ingredients_text_en", "ingredients_text_bg", "ingredients_text"}) {
+            if (!estimate.reliable() && !string(p, key).isEmpty()) estimate = Estimate.fromText(string(p, key));
+        }
+        return estimate;
     }
 
     /** Връща съдържанието или null, ако сървърът отговори, че няма такъв запис. */
@@ -165,16 +360,12 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "PureFood/3.0 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/3.1 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
             try (InputStream in = connection.getInputStream()) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                byte[] buffer = new byte[8192];
-                int n;
-                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
-                return out.toByteArray();
+                return LabelReader.bytes(in);
             }
         } finally {
             connection.disconnect();
@@ -192,8 +383,7 @@ public class MainActivity extends Activity {
     // ---------- Резултат ----------
 
     private void showProduct(int id, JSONObject p) {
-        String ingredients = (string(p, "ingredients_text_bg") + " " + string(p, "ingredients_text_en") + " "
-                + string(p, "ingredients_text")).trim();
+        String ingredients = ingredients(p);
         JSONObject values = p.optJSONObject("nutriments");
         JSONObject levels = p.optJSONObject("nutrient_levels");
         if (values == null) values = new JSONObject();
@@ -204,16 +394,13 @@ public class MainActivity extends Activity {
         boolean measured = !Double.isNaN(sugars) && !Double.isNaN(saturated) && !Double.isNaN(salt);
         showTitle(id, p);
         if (ingredients.isEmpty() && !measured) {
-            message(Lang.t("Няма данни за съставките на този продукт в безплатните бази."));
+            askPhoto(Lang.t("Този продукт го няма в базите"), Lang.t("Снимай съставките на опаковката и ще го оценя веднага. Следващия път е нужен само баркодът."));
             return;
         }
         boolean understood = measured;
         if (!measured) {
             // Липсващите захар, мазнини и сол се пресмятат от съставките.
-            Estimate estimate = Estimate.fromDatabase(p.optJSONArray("ingredients"));
-            for (String key : new String[]{"ingredients_text_en", "ingredients_text_bg", "ingredients_text"}) {
-                if (!estimate.reliable() && !string(p, key).isEmpty()) estimate = Estimate.fromText(string(p, key));
-            }
+            Estimate estimate = estimate(p);
             understood = estimate.reliable();
             if (understood) {
                 if (Double.isNaN(sugars)) sugars = estimate.sugars;
@@ -230,9 +417,19 @@ public class MainActivity extends Activity {
             showHarmful(score, ingredients.isEmpty());
         } else {
             // Неразпознати съставки не бива да изглеждат като добра оценка.
-            message(Lang.t("Съставките не са достатъчно ясни за оценка."));
+            askPhoto(Lang.t("Съставките в базата не са ясни"), Lang.t("Снимай съставките на опаковката и ще го оценя веднага. Следващия път е нужен само баркодът."));
         }
         showIngredients(id, p);
+        if (p.optBoolean("from_photo")) {
+            LinearLayout card = card(Color.WHITE);
+            card.addView(text(Lang.t(p.optInt("unclear") > 0 ? "Прочетено от снимка. Част от текста не е съвсем ясна, сравни с опаковката."
+                    : "Прочетено от снимка. Ако нещо не съвпада с опаковката, снимай пак."), 14, MUTED, false));
+            Button again = button(Lang.t("Снимай пак"), Color.rgb(226, 240, 231), GREEN, 15);
+            again.setOnClickListener(v -> takePhoto());
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+            params.topMargin = dp(10);
+            card.addView(again, params);
+        }
         TextView note = text(Lang.t("Данни: Open Food Facts и USDA, може да са непълни. При алергия гледай етикета. Оценката е ориентировъчна, не е медицински съвет."),
                 12, MUTED, false);
         note.setPadding(dp(4), dp(14), dp(4), 0);

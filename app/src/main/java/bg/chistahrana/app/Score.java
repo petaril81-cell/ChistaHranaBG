@@ -57,7 +57,7 @@ final class Score {
         }
         boolean palm = analysis.contains("en:palm-oil");
         if (!palm && !analysis.contains("en:palm-oil-free")) {
-            palm = Pattern.compile("(?<!hearts? of )\\bpalm\\b(?! sugar)|палмов|палмоядков").matcher(text).find();
+            palm = Pattern.compile("(?<!hearts? of )\\bpalm(?:a|e|ier|öl|fett|kern\\w*|ist\\w*|ov\\w*|ow\\w*|olie)?\\b(?! sugar)|палмов|палмоядков").matcher(text).find();
         }
         if (palm) {
             add(harmful, Lang.t("Палмово масло"), Lang.t("Богато на наситени мазнини. При рафиниране може да се образуват вредни замърсители ")
