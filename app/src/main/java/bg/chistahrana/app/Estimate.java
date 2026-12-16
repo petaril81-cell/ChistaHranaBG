@@ -79,13 +79,13 @@ final class Estimate {
             "hazelnut|almond|walnut|pistachio|pecan|^nut|лешни|бадем|орех|шамфъстък 4.5 5 0",
             "peanut|фъстъ 5 7 0",
             "sesame|sunflower-seed|pumpkin-seed|linseed|flax|chia|seed|сусам|семена|семки 1 6 0",
-            "raisin|dried-fruit|date$|dates|prune|dried-apricot|dried-cranberr|dried-fig|sultana|currant|стафиди|фурми 62 0.2 0",
+            "raisin|dried-fruit|date$|dates|prune|dried-apricot|dried-cranberr|dried-fig|sultana|currant|стафиди|фурми|сушен.*(?:кайси|слив|смокин|плод|вишн|боровинк)|кайси 55 0.2 0",
             "jam|marmalade 55 0 0",
             "juice-from-concentrate|lemon-juice|lime-juice 5 0 0",
             "juice-concentrate|concentrated|fruit-concentrate 55 0 0",
             "tomato-paste|tomato-puree|tomato-concentrate|доматено-пюре|доматена-паста 10 0.1 0.2",
             "juice 10 0 0",
-            "strawberr|raspberr|blueberr|cherr|apple|pear|peach|apricot|orange|banana|mango|pineapple|grape|lemon|fruit|berr|plum|fig|kiwi|ягод|малин|ябълк|портокал|плодов|плодове 11 0 0",
+            "strawberr|raspberr|blueberr|cherr|apple|pear|peach|apricot|orange|banana|mango|pineapple|grape|lemon|fruit|berr|plum|fig|kiwi|ягод|малин|ябълк|портокал|плодов|плодове|вишн|череш|прасков|боровинк|къпин|банан|лимон|грозде|круш|кокосова-вода 11 0 0",
             "flour|starch|semolina|bran|oat|wheat|rye|barley|rice|corn|maize|bulgur|buckwheat|millet|spelt|quinoa|couscous|gluten|malt|cereal|grain|farina|брашно|нишесте|грис|овесен|пшениц|царевич|ориз|глутен 1.2 0.4 0",
             "pasta|noodle|bread|biscuit|cracker|rusk 3 1 0.6",
             "soy|soya|lentil|chickpea|bean|pea$|peas|lupin|соя|соев|нахут|леща|фасул 3 0.8 0",
@@ -273,7 +273,7 @@ final class Estimate {
             if (c == ')' || c == ']') depth = Math.max(0, depth - 1);
             boolean decimal = c == ',' && i > 0 && i + 1 < text.length()
                     && Character.isDigit(text.charAt(i - 1)) && Character.isDigit(text.charAt(i + 1));
-            if (i == text.length() || (depth == 0 && !decimal && (c == ',' || c == ';'))) {
+            if (i == text.length() || (depth == 0 && !decimal && (c == ',' || c == ';' || c == '.' && i + 1 < text.length() && text.charAt(i + 1) == ' ' && i - start > 3))) {
                 String item = text.substring(start, i).trim();
                 if (item.matches(".*\\p{L}{2}.*")) items.add(item);
                 start = i + 1;

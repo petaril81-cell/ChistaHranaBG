@@ -13,7 +13,7 @@ final class Label {
             {"it", "ingredienti"}, {"ro", "ingrediente"}, {"pl", "sk[łl]adniki"}, {"cs", "slo[žz]en[íi]"}, {"sk", "zlo[žz]enie"},
             {"hu", "[öo]sszetev[őo]k"}, {"hr", "sastojci"}, {"sl", "sestavine"}, {"nl", "ingredi[ëe]nten"}, {"sv", "ingredienser"},
             {"tr", "[iİ]çindekiler"}, {"mk", "состојки"}, {"ru", "состав"}, {"uk", "склад"}};
-    private static final Pattern END = Pattern.compile(("може да съдържа|възможно е да съдържа|да се съхранява|съхранява(?:й|не)|"
+    private static final Pattern END = Pattern.compile(("може да съдържа|възможно е да съдържа|да се съхранява|да\\s*се\\s*с\\p{L}{0,4}ран|съхранява(?:й|не)|"
             + "(?:средн\\p{L}+ )?хранителн\\p{L}+ (?:информация|стойност|състав)|най.?добър|годен до|срок на годност|нетно|нето |произве(?:ден|жда)|"
             + "производител|вносител|дистрибутор|may contain|nutrition|store in|keep in|best before|net w|produced|manufactured|distributed|"
             + "kann spuren|n[äa]hrwert|peut contenir|valeurs nutri|puede contener|informaci[óo]n nutri|pu[òo] contenere|valori nutri|poate con[țt]ine|"
@@ -77,6 +77,17 @@ final class Label {
             best = "";
         }
         if (!titled) {
+            // Заглавие със сгрешена буква, напр. „Съставни“ или „Смставки“.
+            Pattern title = Pattern.compile("(?<!\\p{L})с\\p{L}{1,2}тав\\p{L}{0,4}\\s*[:;.]?\\s*", FLAGS);
+            for (String block : letters(recognized.blocks).split("\\n\\n")) {
+                Matcher matcher = title.matcher(block);
+                if (!matcher.find() || block.length() - matcher.end() <= Math.max(14, best.length())) continue;
+                int line = block.lastIndexOf('\n', matcher.start()) + 1;
+                best = (block.charAt(line) == Ocr.UNCLEAR ? String.valueOf(Ocr.UNCLEAR) : "") + block.substring(matcher.end());
+                titled = true;
+            }
+        }
+        if (!titled) {
             for (String block : letters(recognized.blocks).split("\\n\\n")) if (block.length() > best.length()) best = block;
             language = best.matches("(?s).*\\p{IsCyrillic}.*") ? "bg" : "en";
         }
@@ -126,6 +137,16 @@ final class Label {
             word.appendReplacement(out, Matcher.quoteReplacement(value));
         }
         word.appendTail(out);
+        // Е-номер със сгрешени знаци: "£102", "Е25О", "ЕЗЗ0".
+        Matcher number = Pattern.compile("(?<![\\p{L}\\d])([EЕeе£€])\\s?([0-9OОoоЗзSsБбIl|]{3})(?![\\p{L}\\d]{2})").matcher(out.toString());
+        out = new StringBuffer();
+        while (number.find()) {
+            String digits = number.group(2);
+            String fixed = digits.replaceAll("[OОoо]", "0").replaceAll("[Зз]", "3").replaceAll("[Ss]", "5").replaceAll("[Бб]", "6").replaceAll("[Il|]", "1");
+            boolean likely = digits.replaceAll("\\D", "").length() >= 2;
+            number.appendReplacement(out, Matcher.quoteReplacement(likely ? "E" + fixed : number.group()));
+        }
+        number.appendTail(out);
         // Знакът % понякога се разчита като 96: "2596" вместо "25%".
         return out.toString().replaceAll("(?<![eеEЕ]\\s)(?<![\\p{L}\\d.,-])(\\d{1,2}(?:[.,]\\d)?)\\s?96(?!\\d)", "$1%");
     }
@@ -153,7 +174,7 @@ final class Label {
                 }
                 int distance = Math.abs(known.length() - value.length()) >= least || known.length() < 6 ? least : distance(known, value);
                 // Различен само край е друга форма на думата, а не грешка.
-                if (distance < least && !value.startsWith(known.substring(0, known.length() - 2))) {
+                if (distance < least && !(value.startsWith(known.substring(0, known.length() - 2)) && value.matches(".*[аоиеят]"))) {
                     least = distance;
                     closest = known;
                 }

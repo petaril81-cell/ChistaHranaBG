@@ -85,6 +85,10 @@ final class Lang {
         ENGLISH.put("Грешка при четенето", "Reading error");
         ENGLISH.put("Прочетох:", "I read:");
         ENGLISH.put("Прочетено от снимка, но някои съставки не са разпознати. Оценката е само приблизителна, сравни с опаковката.", "Read from a photo, but some ingredients were not recognised. The score is only approximate, compare it with the pack.");
+        ENGLISH.put("Назад към продукта", "Back to the product");
+        ENGLISH.put("Върни съставките от базата", "Use the database ingredients again");
+        ENGLISH.put("Съставките са от база данни. Ако на опаковката пише друго, снимай ги и ще преизчисля оценката.", "These ingredients come from a database. If the pack says something else, photograph them to recalculate the score.");
+        ENGLISH.put("Снимай съставките, за да проверя и за вредни добавки.", "Photograph the ingredients so harmful additives can be checked too.");
         ENGLISH.put("Снимай пак", "Take another photo");
     }
 }

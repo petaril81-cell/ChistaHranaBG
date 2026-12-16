@@ -87,25 +87,55 @@ final class Ocr {
         this.pixels = pixels;
         this.width = width;
         this.height = height;
-        List<Line> lines = detect(0, 0, width, height, DETECT_SIDE);
-        lines = closer(lines);
         Result result = new Result();
-        if (lines.isEmpty()) return result;
-        align(lines);
-        for (Line line : lines) {
-            recognize(line);
-            if (line.confidence < 0.8) line.text = UNCLEAR + line.text;
+        List<Line> lines = attempt(false);
+        if (weak(lines)) {
+            // При сянка, отблясък или слаб контраст се опитва още веднъж с изравнена светлина.
+            List<Line> second = attempt(true);
+            if (amount(second) > amount(lines) * 1.02) lines = second;
         }
+        if (lines.isEmpty()) return result;
+        for (Line line : lines) if (line.confidence < 0.75) line.text = UNCLEAR + line.text;
         result.blocks = join(lines, false);
         result.rows = join(lines, true);
         this.pixels = null;
         return result;
     }
 
+    private List<Line> attempt(boolean evenLight) throws Exception {
+        List<Line> lines = closer(detect(0, 0, width, height, DETECT_SIDE, evenLight), evenLight);
+        if (lines.isEmpty()) return lines;
+        align(lines);
+        for (Line line : lines) {
+            recognize(line, false);
+            if (line.confidence >= 0.93) continue;
+            String text = line.text;
+            double confidence = line.confidence;
+            recognize(line, true);
+            if (line.confidence > confidence) continue;
+            line.text = text;
+            line.confidence = confidence;
+        }
+        return lines;
+    }
+
+    /** Колко текст е разчетен сигурно. */
+    private static double amount(List<Line> lines) {
+        double sum = 0;
+        for (Line line : lines) if (line.confidence >= 0.8) sum += line.text.length() * line.confidence;
+        return sum;
+    }
+
+    private static boolean weak(List<Line> lines) {
+        double all = 0;
+        for (Line line : lines) all += Math.max(line.text.length(), line.width / line.height);
+        return lines.isEmpty() || amount(lines) < 0.9 * all;
+    }
+
     // ---------- Намиране на редовете ----------
 
     /** При дребен текст търси още веднъж само в частта с текст, в по-голям размер. */
-    private List<Line> closer(List<Line> lines) throws Exception {
+    private List<Line> closer(List<Line> lines, boolean evenLight) throws Exception {
         if (lines.isEmpty()) return lines;
         double[] heights = new double[lines.size()];
         double x0 = width;
@@ -130,11 +160,11 @@ final class Ocr {
         int h = (int) Math.min(height, y1) - top;
         double after = Math.min(1, CLOSE_SIDE / (double) Math.max(w, h));
         if (heights[heights.length / 2] * before > 32 || after < before * 1.15) return lines;
-        List<Line> found = detect(left, top, w, h, CLOSE_SIDE);
+        List<Line> found = detect(left, top, w, h, CLOSE_SIDE, evenLight);
         return found.isEmpty() ? lines : found;
     }
 
-    private List<Line> detect(int left, int top, int areaWidth, int areaHeight, int side) throws Exception {
+    private List<Line> detect(int left, int top, int areaWidth, int areaHeight, int side, boolean evenLight) throws Exception {
         double scale = Math.min(1, side / (double) Math.max(areaWidth, areaHeight));
         int w = Math.max(32, (int) Math.round(areaWidth * scale / 32) * 32);
         int h = Math.max(32, (int) Math.round(areaHeight * scale / 32) * 32);
@@ -150,6 +180,7 @@ final class Ocr {
                 for (int c = 0; c < 3; c++) input[(c * h + y) * w + x] = (color[c] / 255 - mean[c]) / deviation[c];
             }
         }
+        if (evenLight) evenLight(input, w, h);
         float[] map = detector.run(input, new long[]{1, 3, h, w}, new long[4]);
         List<Line> lines = new ArrayList<>();
         boolean[] seen = new boolean[w * h];
@@ -199,6 +230,42 @@ final class Ocr {
             if (line.height >= 6) lines.add(line);
         }
         return lines;
+    }
+
+    /** Изравнява светлината и контраста спрямо околността на всяка точка. */
+    private static void evenLight(float[] input, int w, int h) {
+        int radius = Math.max(12, Math.max(w, h) / 40);
+        int size = w * h;
+        double[] sum = new double[(w + 1) * (h + 1)];
+        double[] squares = new double[(w + 1) * (h + 1)];
+        for (int y = 0; y < h; y++) {
+            double row = 0;
+            double rowSquares = 0;
+            for (int x = 0; x < w; x++) {
+                int at = y * w + x;
+                double gray = (input[at] + input[size + at] + input[2 * size + at]) / 3;
+                row += gray;
+                rowSquares += gray * gray;
+                sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row;
+                squares[(y + 1) * (w + 1) + x + 1] = squares[y * (w + 1) + x + 1] + rowSquares;
+            }
+        }
+        for (int y = 0; y < h; y++) {
+            int y0 = Math.max(0, y - radius) * (w + 1);
+            int y1 = Math.min(h, y + radius + 1) * (w + 1);
+            for (int x = 0; x < w; x++) {
+                int x0 = Math.max(0, x - radius);
+                int x1 = Math.min(w, x + radius + 1);
+                double count = (x1 - x0) * (double) ((y1 - y0) / (w + 1));
+                double mean = (sum[y1 + x1] - sum[y0 + x1] - sum[y1 + x0] + sum[y0 + x0]) / count;
+                double square = (squares[y1 + x1] - squares[y0 + x1] - squares[y1 + x0] + squares[y0 + x0]) / count;
+                double deviation = Math.sqrt(Math.max(0, square - mean * mean));
+                int at = y * w + x;
+                double gray = (input[at] + input[size + at] + input[2 * size + at]) / 3;
+                float value = (float) Math.max(-2.1, Math.min(2.4, 0.5 + (gray - mean) / (deviation + 0.12)));
+                input[at] = input[size + at] = input[2 * size + at] = value;
+            }
+        }
     }
 
     /** На огъната опаковка редът е дъга: намира средната му линия и истинската му височина. */
@@ -324,11 +391,11 @@ final class Ocr {
         double forward = 0;
         double backward = 0;
         for (Line line : longest.subList(0, Math.min(5, longest.size()))) {
-            recognize(line);
+            recognize(line, false);
             forward += line.confidence * line.text.length();
             line.ux = -line.ux;
             line.uy = -line.uy;
-            recognize(line);
+            recognize(line, false);
             backward += line.confidence * line.text.length();
             line.ux = -line.ux;
             line.uy = -line.uy;
@@ -349,7 +416,8 @@ final class Ocr {
 
     // ---------- Четене ----------
 
-    private void recognize(Line line) throws Exception {
+    /** При enhance контрастът на реда се опъва, а ръбовете се изострят. */
+    private void recognize(Line line, boolean enhance) throws Exception {
         int w = (int) Math.max(16, Math.min(MAX_LINE_WIDTH, Math.round(line.width * LINE_HEIGHT / line.height)));
         double stepX = line.width / w;
         double stepY = line.height / LINE_HEIGHT;
@@ -366,6 +434,7 @@ final class Ocr {
                 for (int c = 0; c < 3; c++) input[(c * LINE_HEIGHT + y) * w + x] = color[c] / 127.5f - 1;
             }
         }
+        if (enhance) input = enhance(input, w);
         long[] size = {1, 3, LINE_HEIGHT, w};
         decode(line, cyrillic, cyrillicLetters, input, size);
         if (!line.text.matches("(?s).*\\p{IsCyrillic}.*")) {
@@ -377,6 +446,50 @@ final class Ocr {
                 line.confidence = confidence;
             }
         }
+    }
+
+    private static float[] enhance(float[] input, int w) {
+        int size = LINE_HEIGHT * w;
+        float[] gray = new float[size];
+        for (int i = 0; i < size; i++) gray[i] = (input[i] + input[size + i] + input[2 * size + i]) / 3;
+        float[] sharp = new float[size];
+        for (int y = 0; y < LINE_HEIGHT; y++) {
+            for (int x = 0; x < w; x++) {
+                float sum = 0;
+                for (int dy = -2; dy <= 2; dy++) {
+                    int row = Math.max(0, Math.min(LINE_HEIGHT - 1, y + dy)) * w;
+                    for (int dx = -2; dx <= 2; dx++) sum += gray[row + Math.max(0, Math.min(w - 1, x + dx))];
+                }
+                sharp[y * w + x] = gray[y * w + x] * 2.2f - sum / 25 * 1.2f;
+            }
+        }
+        // Контрастът се изравнява на участъци, защото по дългия ред светлината се мени.
+        float[] output = new float[3 * size];
+        int half = 2 * LINE_HEIGHT;
+        float[] low = new float[w];
+        float[] high = new float[w];
+        for (int x = 0; x < w; x++) {
+            low[x] = Float.MAX_VALUE;
+            high[x] = -Float.MAX_VALUE;
+            for (int y = 4; y < LINE_HEIGHT - 4; y++) {
+                low[x] = Math.min(low[x], sharp[y * w + x]);
+                high[x] = Math.max(high[x], sharp[y * w + x]);
+            }
+        }
+        for (int x = 0; x < w; x++) {
+            float least = Float.MAX_VALUE;
+            float most = -Float.MAX_VALUE;
+            for (int i = Math.max(0, x - half); i < Math.min(w, x + half); i++) {
+                least = Math.min(least, low[i]);
+                most = Math.max(most, high[i]);
+            }
+            float range = Math.max(0.15f, most - least);
+            for (int y = 0; y < LINE_HEIGHT; y++) {
+                float value = Math.max(-1, Math.min(1, (sharp[y * w + x] - least) / range * 2 - 1));
+                for (int c = 0; c < 3; c++) output[c * size + y * w + x] = value;
+            }
+        }
+        return output;
     }
 
     private static void decode(Line line, Model model, String[] letters, float[] input, long[] size) throws Exception {
@@ -455,6 +568,7 @@ final class Ocr {
                 for (int k = 0; k < block.length; k++) if (block[k] == from) block[k] = to;
             }
         }
+        if (!whole) gather(lines, block);
         StringBuilder text = new StringBuilder();
         for (int b = 0; b < block.length; b++) {
             List<Line> rest = new ArrayList<>();
@@ -477,6 +591,45 @@ final class Ocr {
             }
         }
         return text.toString();
+    }
+
+    /** Връща в карето откъснатите парчета от редове, които лежат вътре в него. Съседната колона е извън границите му. */
+    private static void gather(List<Line> lines, int[] block) {
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (int a = 0; a < block.length && !changed; a++) {
+                double[] big = bounds(lines, block, a);
+                if (big == null || big[4] < 2) continue;
+                for (int b = 0; b < block.length && !changed; b++) {
+                    double[] small = a == b ? null : bounds(lines, block, b);
+                    if (small == null || small[4] > big[4] || small[5] > 1.8 * big[5] || big[5] > 1.8 * small[5]) continue;
+                    double insideX = Math.min(big[2], small[2]) - Math.max(big[0], small[0]);
+                    double insideY = Math.min(big[3], small[3]) - Math.max(big[1], small[1]);
+                    // Парче, което само продължава надолу или нагоре, също е от същия текст.
+                    if (insideX < 0.8 * (small[2] - small[0]) || insideY < Math.min(0.5 * (small[3] - small[1]), 0.5 * small[5])) continue;
+                    for (int i = 0; i < block.length; i++) if (block[i] == b) block[i] = a;
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    /** Граници на карето, брой редове и средна височина. */
+    private static double[] bounds(List<Line> lines, int[] block, int number) {
+        double[] bounds = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE, 0, 0};
+        for (int i = 0; i < block.length; i++) {
+            if (block[i] != number) continue;
+            Line line = lines.get(i);
+            bounds[0] = Math.min(bounds[0], line.left);
+            bounds[1] = Math.min(bounds[1], line.top);
+            bounds[2] = Math.max(bounds[2], line.left + line.width);
+            bounds[3] = Math.max(bounds[3], line.top + line.height);
+            bounds[4]++;
+            bounds[5] += line.height;
+        }
+        bounds[5] /= Math.max(1, bounds[4]);
+        return bounds[4] == 0 ? null : bounds;
     }
 
     private static boolean near(Line a, Line b) {

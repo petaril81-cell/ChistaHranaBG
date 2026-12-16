@@ -207,7 +207,9 @@ public class MainActivity extends Activity {
     private void complete(String code, JSONObject product) throws JSONException {
         JSONObject saved = saved(code);
         if (saved != null) {
+            boolean known = !ingredients(product).isEmpty();
             merge(product, saved);
+            product.put("also_in_database", known);
             return;
         }
         String photo = string(product, "image_ingredients_url");
@@ -337,9 +339,18 @@ public class MainActivity extends Activity {
                     return;
                 }
                 askPhoto(Lang.t(problem), Lang.t("Снимай само съставките: отблизо, на светло, без отблясъци и изчакай камерата да фокусира."));
+                secondary(results, "Назад към продукта", this::loadProduct);
                 if (!text.isEmpty()) card(Color.WHITE).addView(text(Lang.t("Прочетох:") + " " + text, 14, MUTED, false));
             });
         }).start();
+    }
+
+    private void secondary(LinearLayout parent, String label, Runnable action) {
+        Button button = button(Lang.t(label), Color.rgb(226, 240, 231), GREEN, 16);
+        button.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(50));
+        params.topMargin = dp(10);
+        parent.addView(button, params);
     }
 
     private void askPhoto(String title, String words) {
@@ -372,7 +383,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "PureFood/3.4 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/3.5 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -434,16 +445,24 @@ public class MainActivity extends Activity {
             askPhoto(Lang.t("Съставките в базата не са ясни"), Lang.t("Снимай съставките на опаковката и ще го оценя веднага. Следващия път е нужен само баркодът."));
         }
         showIngredients(id, p);
+        if (!p.optBoolean("from_photo") && (understood || !score.harmful.isEmpty())) {
+            LinearLayout card = card(Color.WHITE);
+            card.addView(text(Lang.t(ingredients.isEmpty() ? "Снимай съставките, за да проверя и за вредни добавки."
+                    : "Съставките са от база данни. Ако на опаковката пише друго, снимай ги и ще преизчисля оценката."), 14, MUTED, false));
+            secondary(card, "Снимай съставките", this::takePhoto);
+        }
         if (p.optBoolean("from_photo")) {
             LinearLayout card = card(Color.WHITE);
             card.addView(text(Lang.t(rough ? "Прочетено от снимка, но някои съставки не са разпознати. Оценката е само приблизителна, сравни с опаковката."
                     : p.optInt("unclear") > 0 ? "Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати вредни съставки, сравни с опаковката."
                     : "Прочетено от снимка. Ако нещо не съвпада с опаковката, снимай пак."), 14, MUTED, false));
-            Button again = button(Lang.t("Снимай пак"), Color.rgb(226, 240, 231), GREEN, 15);
-            again.setOnClickListener(v -> takePhoto());
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
-            params.topMargin = dp(10);
-            card.addView(again, params);
+            secondary(card, "Снимай пак", this::takePhoto);
+            if (p.optBoolean("also_in_database")) {
+                secondary(card, "Върни съставките от базата", () -> {
+                    getSharedPreferences("labels", Context.MODE_PRIVATE).edit().remove(barcode).apply();
+                    loadProduct();
+                });
+            }
         }
         TextView note = text(Lang.t("Данни: Open Food Facts и USDA, може да са непълни. При алергия гледай етикета. Оценката е ориентировъчна, не е медицински съвет."),
                 12, MUTED, false);
