@@ -44,11 +44,26 @@ jobs:
           ccbcc45730b3fbbd9050c5bc74db6a99067141ef1035e3d14889a84a6b9b1aff  latin.txt
           SUMS
 
-      - name: Build APK
-        run: gradle assembleDebug
+      # Без постоянния ключ новата версия не може да се инсталира върху старата, затова тук се спира.
+      - name: Prepare signing key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          key=$(printf %s "$SIGNING_KEY" | tr -d '[:space:]')
+          if [ -z "$key" ]; then echo "::error::The SIGNING_KEY secret is missing"; exit 1; fi
+          printf %s "${key#*:}" | base64 -d > "$RUNNER_TEMP/key.p12"
 
-      - name: Name APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "Pure Food.apk"
+      - name: Build APK
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_FILE: ${{ runner.temp }}/key.p12
+        run: gradle assembleRelease
+
+      - name: Name and check APK
+        run: |
+          rm -f "$RUNNER_TEMP/key.p12"
+          cp app/build/outputs/apk/release/app-release.apk "Pure Food.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "Pure Food.apk" | grep SHA-256
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

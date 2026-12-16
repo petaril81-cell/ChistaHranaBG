@@ -7,10 +7,30 @@ android {
         applicationId 'bg.chistahrana.app'
         minSdk 24
         targetSdk 35
-        versionCode 25
-        versionName '4.7'
+        versionCode 26
+        versionName '4.8'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
+    // Постоянният ключ идва от тайната SIGNING_KEY в GitHub („парола:base64“) и никога не е в кода.
+    def key = (System.getenv('SIGNING_KEY') ?: '').replaceAll('\\s', '')
+    signingConfigs {
+        permanent {
+            if (key) {
+                storeFile file(System.getenv('SIGNING_FILE'))
+                storeType 'PKCS12'
+                storePassword key.substring(0, key.indexOf(':'))
+                keyAlias 'purefood'
+                keyPassword key.substring(0, key.indexOf(':'))
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (key) signingConfig signingConfigs.permanent
+        }
+    }
+    lint { checkReleaseBuilds false }
 }
 
 dependencies {
