@@ -311,21 +311,33 @@ public class MainActivity extends Activity {
         final int id = begin(Lang.t("Чета съставките…"));
         final String code = barcode;
         new Thread(() -> {
-            boolean good = false;
+            String title = "Снимката не се чете добре";
+            String seen = "";
             try (InputStream in = new FileInputStream(photo())) {
                 Label label = LabelReader.read(this, LabelReader.bytes(in));
+                seen = label.ingredients;
                 if (label.clear()) {
+                    title = "Не разпознах достатъчно съставки";
                     JSONObject read = fromLabel(label);
-                    good = estimate(read).reliable();
-                    if (good) getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(code, read.toString()).apply();
+                    if (estimate(read).reliable()) {
+                        title = "";
+                        getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(code, read.toString()).apply();
+                    }
                 }
-            } catch (Exception | OutOfMemoryError e) {
-                good = false;
+            } catch (Throwable e) {
+                // Техническата грешка се показва отделно, за да не изглежда като лоша снимка.
+                title = "Грешка при четенето";
+                seen = e.toString();
             }
-            final boolean done = good;
+            final String problem = title;
+            final String text = seen.length() > 300 ? seen.substring(0, 300) + "…" : seen;
             onScreen(id, () -> {
-                if (done) loadProduct();
-                else askPhoto(Lang.t("Снимката не се чете добре"), Lang.t("Снимай само съставките: отблизо, на светло, без отблясъци и изчакай камерата да фокусира."));
+                if (problem.isEmpty()) {
+                    loadProduct();
+                    return;
+                }
+                askPhoto(Lang.t(problem), Lang.t("Снимай само съставките: отблизо, на светло, без отблясъци и изчакай камерата да фокусира."));
+                if (!text.isEmpty()) card(Color.WHITE).addView(text(Lang.t("Прочетох:") + " " + text, 14, MUTED, false));
             });
         }).start();
     }
@@ -360,7 +372,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "PureFood/3.1 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/3.2 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -422,7 +434,7 @@ public class MainActivity extends Activity {
         showIngredients(id, p);
         if (p.optBoolean("from_photo")) {
             LinearLayout card = card(Color.WHITE);
-            card.addView(text(Lang.t(p.optInt("unclear") > 0 ? "Прочетено от снимка. Част от текста не е съвсем ясна, сравни с опаковката."
+            card.addView(text(Lang.t(p.optInt("unclear") > 0 ? "Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати вредни съставки, сравни с опаковката."
                     : "Прочетено от снимка. Ако нещо не съвпада с опаковката, снимай пак."), 14, MUTED, false));
             Button again = button(Lang.t("Снимай пак"), Color.rgb(226, 240, 231), GREEN, 15);
             again.setOnClickListener(v -> takePhoto());

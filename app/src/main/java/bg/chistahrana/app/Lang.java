@@ -79,8 +79,11 @@ final class Lang {
         ENGLISH.put("Този продукт го няма в базите", "This product is not in the databases");
         ENGLISH.put("Снимай съставките на опаковката и ще го оценя веднага. Следващия път е нужен само баркодът.", "Photograph the ingredients on the pack to get a score right away. Next time the barcode is enough.");
         ENGLISH.put("Съставките в базата не са ясни", "The ingredients in the database are unclear");
-        ENGLISH.put("Прочетено от снимка. Част от текста не е съвсем ясна, сравни с опаковката.", "Read from a photo. Part of the text is not fully clear, compare it with the pack.");
+        ENGLISH.put("Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати вредни съставки, сравни с опаковката.", "Read from a photo, but part of the text is unclear. Harmful ingredients may be missing, compare it with the pack.");
         ENGLISH.put("Прочетено от снимка. Ако нещо не съвпада с опаковката, снимай пак.", "Read from a photo. If something does not match the pack, take the photo again.");
+        ENGLISH.put("Не разпознах достатъчно съставки", "Not enough ingredients recognised");
+        ENGLISH.put("Грешка при четенето", "Reading error");
+        ENGLISH.put("Прочетох:", "I read:");
         ENGLISH.put("Снимай пак", "Take another photo");
     }
 }

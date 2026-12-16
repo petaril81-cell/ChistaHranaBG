@@ -1,6 +1,7 @@
 package bg.chistahrana.app;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -15,6 +16,7 @@ final class Ocr {
     }
 
     private static final int DETECT_SIDE = 1600;
+    private static final int CLOSE_SIDE = 2048;
     private static final int LINE_HEIGHT = 48;
     private static final int MAX_LINE_WIDTH = 2400;
 
@@ -31,6 +33,19 @@ final class Ocr {
         double top;
         String text = "";
         double confidence;
+        /** Отклонение на реда от правата линия на равни стъпки по дължината му; null при прав ред. */
+        double[] bend;
+        double bendX;
+        double bendY;
+
+        /** Отклонението на разстояние u от средата, според посоката, в която се чете редът. */
+        double offset(double u) {
+            if (bend == null) return 0;
+            double sign = ux * bendX + uy * bendY < 0 ? -1 : 1;
+            double place = Math.max(0, Math.min(bend.length - 1, (sign * u / width + 0.5) * bend.length - 0.5));
+            int i = Math.min(bend.length - 2, (int) place);
+            return sign * (bend[i] + (bend[i + 1] - bend[i]) * (place - i));
+        }
 
         void turn(double x, double y) {
             double side = width;
@@ -72,7 +87,8 @@ final class Ocr {
         this.pixels = pixels;
         this.width = width;
         this.height = height;
-        List<Line> lines = detect();
+        List<Line> lines = detect(0, 0, width, height, DETECT_SIDE);
+        lines = closer(lines);
         Result result = new Result();
         if (lines.isEmpty()) return result;
         align(lines);
@@ -88,19 +104,49 @@ final class Ocr {
 
     // ---------- Намиране на редовете ----------
 
-    private List<Line> detect() throws Exception {
-        double scale = Math.min(1, DETECT_SIDE / (double) Math.max(width, height));
-        int w = Math.max(32, (int) Math.round(width * scale / 32) * 32);
-        int h = Math.max(32, (int) Math.round(height * scale / 32) * 32);
-        double stepX = width / (double) w;
-        double stepY = height / (double) h;
+    /** При дребен текст търси още веднъж само в частта с текст, в по-голям размер. */
+    private List<Line> closer(List<Line> lines) throws Exception {
+        if (lines.isEmpty()) return lines;
+        double[] heights = new double[lines.size()];
+        double x0 = width;
+        double y0 = height;
+        double x1 = 0;
+        double y1 = 0;
+        for (int i = 0; i < heights.length; i++) {
+            Line line = lines.get(i);
+            heights[i] = line.height;
+            double halfX = (Math.abs(line.ux) * line.width + Math.abs(line.uy) * line.height) / 2 + line.height;
+            double halfY = (Math.abs(line.uy) * line.width + Math.abs(line.ux) * line.height) / 2 + line.height;
+            x0 = Math.min(x0, line.x - halfX);
+            x1 = Math.max(x1, line.x + halfX);
+            y0 = Math.min(y0, line.y - halfY);
+            y1 = Math.max(y1, line.y + halfY);
+        }
+        Arrays.sort(heights);
+        double before = Math.min(1, DETECT_SIDE / (double) Math.max(width, height));
+        int left = (int) Math.max(0, x0);
+        int top = (int) Math.max(0, y0);
+        int w = (int) Math.min(width, x1) - left;
+        int h = (int) Math.min(height, y1) - top;
+        double after = Math.min(1, CLOSE_SIDE / (double) Math.max(w, h));
+        if (heights[heights.length / 2] * before > 32 || after < before * 1.15) return lines;
+        List<Line> found = detect(left, top, w, h, CLOSE_SIDE);
+        return found.isEmpty() ? lines : found;
+    }
+
+    private List<Line> detect(int left, int top, int areaWidth, int areaHeight, int side) throws Exception {
+        double scale = Math.min(1, side / (double) Math.max(areaWidth, areaHeight));
+        int w = Math.max(32, (int) Math.round(areaWidth * scale / 32) * 32);
+        int h = Math.max(32, (int) Math.round(areaHeight * scale / 32) * 32);
+        double stepX = areaWidth / (double) w;
+        double stepY = areaHeight / (double) h;
         float[] mean = {0.406f, 0.456f, 0.485f};
         float[] deviation = {0.225f, 0.224f, 0.229f};
         float[] input = new float[3 * w * h];
         float[] color = new float[3];
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
-                sample((x + 0.5) * stepX - 0.5, (y + 0.5) * stepY - 0.5, stepX, stepY, 1, 0, color);
+                sample(left + (x + 0.5) * stepX - 0.5, top + (y + 0.5) * stepY - 0.5, stepX, stepY, 1, 0, color);
                 for (int c = 0; c < 3; c++) input[(c * h + y) * w + x] = (color[c] / 255 - mean[c]) / deviation[c];
             }
         }
@@ -139,12 +185,13 @@ final class Ocr {
                 int y = stack[i] / w;
                 boolean inside = x > 0 && y > 0 && x < w - 1 && y < h - 1 && map[stack[i] - 1] > 0.3f
                         && map[stack[i] + 1] > 0.3f && map[stack[i] - w] > 0.3f && map[stack[i] + w] > 0.3f;
-                if (!inside) points.add(new double[]{(x + 0.5) * stepX, (y + 0.5) * stepY});
+                if (!inside) points.add(new double[]{left + (x + 0.5) * stepX, top + (y + 0.5) * stepY});
             }
             Line line = box(points);
             if (line == null) continue;
             line.width += stepX;
             line.height += stepY;
+            bend(line, stack, count, w, left, top, stepX, stepY);
             // Моделът намира само сърцевината на реда, затова правоъгълникът се разширява.
             double grow = line.width * line.height * 1.6 / (2 * (line.width + line.height));
             line.width += 2 * grow;
@@ -152,6 +199,42 @@ final class Ocr {
             if (line.height >= 6) lines.add(line);
         }
         return lines;
+    }
+
+    /** На огъната опаковка редът е дъга: намира средната му линия и истинската му височина. */
+    private static void bend(Line line, int[] stack, int count, int w, int left, int top, double stepX, double stepY) {
+        double thick = count * stepX * stepY / line.width;
+        int parts = (int) Math.min(40, line.width / (2 * thick));
+        if (parts < 4) return;
+        double[] sum = new double[parts];
+        int[] size = new int[parts];
+        for (int i = 0; i < count; i++) {
+            double x = left + (stack[i] % w + 0.5) * stepX - line.x;
+            double y = top + (stack[i] / w + 0.5) * stepY - line.y;
+            int part = (int) Math.max(0, Math.min(parts - 1, ((x * line.ux + y * line.uy) / line.width + 0.5) * parts));
+            sum[part] += -x * line.uy + y * line.ux;
+            size[part]++;
+        }
+        double[] middle = new double[parts];
+        for (int i = 0; i < parts; i++) {
+            if (size[i] == 0) return;
+            middle[i] = sum[i] / size[i];
+        }
+        double[] smooth = new double[parts];
+        double least = Double.MAX_VALUE;
+        double most = -Double.MAX_VALUE;
+        for (int i = 0; i < parts; i++) {
+            double before = middle[Math.max(0, i - 1)];
+            double after = middle[Math.min(parts - 1, i + 1)];
+            smooth[i] = (before + middle[i] + after) / 3;
+            least = Math.min(least, smooth[i]);
+            most = Math.max(most, smooth[i]);
+        }
+        if (most - least < 0.15 * thick) return;
+        line.bend = smooth;
+        line.bendX = line.ux;
+        line.bendY = line.uy;
+        line.height = Math.min(line.height, thick * 1.1);
     }
 
     /** Най-малкият правоъгълник около точките; width е дългата му страна. */
@@ -270,12 +353,14 @@ final class Ocr {
         int w = (int) Math.max(16, Math.min(MAX_LINE_WIDTH, Math.round(line.width * LINE_HEIGHT / line.height)));
         double stepX = line.width / w;
         double stepY = line.height / LINE_HEIGHT;
+        double[] bends = new double[w];
+        for (int x = 0; x < w; x++) bends[x] = line.offset((x + 0.5 - w / 2.0) * stepX);
         float[] input = new float[3 * LINE_HEIGHT * w];
         float[] color = new float[3];
         for (int y = 0; y < LINE_HEIGHT; y++) {
             for (int x = 0; x < w; x++) {
                 double u = (x + 0.5 - w / 2.0) * stepX;
-                double v = (y + 0.5 - LINE_HEIGHT / 2.0) * stepY;
+                double v = (y + 0.5 - LINE_HEIGHT / 2.0) * stepY + bends[x];
                 sample(line.x + u * line.ux - v * line.uy - 0.5, line.y + u * line.uy + v * line.ux - 0.5,
                         stepX, stepY, line.ux, line.uy, color);
                 for (int c = 0; c < 3; c++) input[(c * LINE_HEIGHT + y) * w + x] = color[c] / 127.5f - 1;
