@@ -64,7 +64,7 @@ final class Score {
                     + Lang.t("(глицидилови естери)."), 15);
         }
 
-        nutrient(Lang.t("Захари"), sugars, sugarLevel, 5, 22.5, 30);
+        nutrient(Lang.t("Захари"), sugars, sugarLevel, 5, 22.5, 1);
         nutrient(Lang.t("Наситени мазнини"), saturated, saturatedLevel, 1.5, 5, 20);
         nutrient(Lang.t("Сол"), salt, saltLevel, 0.3, 1.5, 20);
         if (nova == 4) add(other, Lang.t("Ултрапреработена храна"), Lang.t("NOVA група 4"), 10);
@@ -85,7 +85,7 @@ final class Score {
         if (Double.isNaN(amount)) return;
         if (level.isEmpty()) level = amount > high ? "high" : amount > low ? "moderate" : "low";
         if (level.equals("high")) add(other, name, Lang.t("високо съдържание"), points);
-        if (level.equals("moderate")) add(other, name, Lang.t("средно съдържание"), points / 2);
+        if (level.equals("moderate")) add(other, name, Lang.t("средно съдържание"), Math.max(1, points / 2));
     }
 
     private void add(List<Item> list, String name, String reason, int points) {
