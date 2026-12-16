@@ -28,11 +28,16 @@ final class Table {
     }
 
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    /** Корените на думите хващат и слети или леко сгрешени надписи. */
     private static final Pattern[] NAMES = {
-            name("енергийна|енергия|energy|energie|energia|energetick[áa]|energetyczna|brennwert|valeur|valor energ[ée]tico"),
-            name(Label.FAT), name(Label.SATURATED),
-            name(Label.CARBS), name(Label.SUGARS),
-            name(Label.POLYOLS), name(Label.FIBRE), name(Label.PROTEINS), name(Label.SALT)};
+            name("energetick[áa]|energetyczna|brennwert|valeur|valor energ[ée]tico", "енерг|energ"),
+            name(Label.FAT, "мазнин"), name(Label.SATURATED, "насит|киселин|saturat|sturat|ges[äa]ttigt"),
+            name(Label.CARBS, "въгле|carbohydr|kohlenhydr"), name(Label.SUGARS, "захар|sugars"),
+            name(Label.POLYOLS, "полиол|polyol|кои\\p{L}*\\s?пол"), name(Label.FIBRE, "влакнин"), name(Label.PROTEINS, "белт[ъь]|protein|рготе"), name(Label.SALT, null)};
+    /** „От които“ без разчетена дума след него: след мазнините са наситените, след въглехидратите захарите и полиолите. */
+    private static final Pattern WHICH = Pattern.compile("o[ft]?\\s?which|от\\s?ко|om\\s?ko|davon|(?<!\\p{L})(?:dont|di cui|w tym|z toho|din care)(?!\\p{L})", FLAGS);
+    private static final int OF_WHICH = 9;
+    private static final Pattern MERGED = Pattern.compile("\\p{L}{4,}[^\\d]*?(\\d{1,3}(?:[.,]\\d{1,2})?)\\s?([gг]?)[^\\p{L}\\d]*$");
     private static final Pattern NUMBER = Pattern.compile("^[^\\p{L}\\d]{0,3}(\\d{1,4})(?:\\s?[.,]\\s?(\\d{1,3}))?\\s*(\\p{L}{0,4})[^\\p{L}\\d]*$");
 
     private static final class Place {
@@ -41,16 +46,28 @@ final class Table {
         double number;
         String unit = "";
         boolean decimal;
+        /** Цифрите, както са прочетени, с точка. */
+        String digits = "";
+        boolean merged;
+
+        void read(String text, String end) {
+            digits = text.replace(',', '.').replace(" ", "");
+            decimal = digits.indexOf('.') >= 0;
+            number = Double.parseDouble(digits);
+            unit = end.toLowerCase(java.util.Locale.ROOT);
+        }
         /** Надлъж и напречно на редовете, пренесено до колоната с числа. */
         double along;
         double across;
         double end;
+        /** Резултатът от препрочитането на реда, за да не се повтаря. */
+        Place[] again;
     }
 
     private Table() { }
 
-    private static Pattern name(String words) {
-        return Pattern.compile("(?<!\\p{L})(?:" + words + ")(?!\\p{L})", FLAGS);
+    private static Pattern name(String words, String roots) {
+        return Pattern.compile("(?<!\\p{L})(?:" + words + ")(?!\\p{L})" + (roots == null ? "" : "|" + roots), FLAGS);
     }
 
     /** Стойностите по реда на константите, NaN за непрочетените; null, ако не прилича на таблица или сметката не излиза. */
@@ -74,11 +91,21 @@ final class Table {
                     break;
                 }
             }
+            if (type < 0 && WHICH.matcher(text).find()) type = OF_WHICH;
             if (type < 0) continue;
             Place label = new Place();
             label.cell = cell;
             label.type = type;
             labels.add(label);
+            Matcher merged = MERGED.matcher(text);
+            if (type != ENERGY && merged.find()) {
+                // Числото е залепено за надписа: „киселини 8,4 g“ в едно парче.
+                Place end = new Place();
+                end.cell = cell;
+                end.merged = true;
+                end.read(merged.group(1), merged.group(2));
+                values.add(end);
+            }
             // Късият надпис показва посоката неточно, затова дългите тежат повече.
             ux += cell.ux * cell.width;
             uy += cell.uy * cell.width;
@@ -87,27 +114,38 @@ final class Table {
         double length = Math.hypot(ux, uy);
         ux /= length;
         uy /= length;
-        double[] heights = new double[values.size()];
-        for (int i = 0; i < heights.length; i++) {
-            Place value = values.get(i);
-            heights[i] = value.cell.height;
-            value.along = value.cell.x * ux + value.cell.y * uy;
+        for (Place value : values) {
+            double half = value.merged ? value.cell.width / 2 - value.cell.height : 0;
+            value.along = value.cell.x * ux + value.cell.y * uy + half;
+            value.across = -value.cell.x * uy + value.cell.y * ux + half * (value.cell.uy * ux - value.cell.ux * uy);
         }
-        nines(values);
+        double[] heights = new double[values.size()];
+        for (int i = 0; i < heights.length; i++) heights[i] = values.get(i).cell.height;
         Arrays.sort(heights);
         double height = heights[heights.length / 2];
         List<Place> column = column(labels, values, ux, uy, height);
         if (column == null) return null;
         double center = 0;
         for (Place value : column) center += value.along / column.size();
-        for (Place value : column) value.across = -value.cell.x * uy + value.cell.y * ux;
-        for (Place label : labels) label.across = -label.cell.x * uy + label.cell.y * ux;
+        // Мери се от десния край на надписа: той е най-близо до числото и наклонът пречи най-малко.
+        for (Place label : labels) {
+            double half = label.cell.width / 2;
+            label.across = -label.cell.x * uy + label.cell.y * ux + half * (label.cell.uy * ux - label.cell.ux * uy);
+        }
         Collections.sort(labels, (a, b) -> Double.compare(a.across, b.across));
         Collections.sort(column, (a, b) -> Double.compare(a.across, b.across));
         // Името може да се повтаря на другите езици под първото: важи най-горното.
         List<Place> rows = new ArrayList<>();
         boolean[] seen = new boolean[NAMES.length];
+        boolean[] named = new boolean[NAMES.length + 1];
+        for (Place label : labels) named[label.type] = true;
         for (Place label : labels) {
+            if (label.type == OF_WHICH) {
+                if (seen[FAT] && !seen[CARBS] && !seen[SATURATED]) label.type = SATURATED;
+                else if (seen[CARBS] && !seen[PROTEINS] && !seen[SUGARS] && !named[SUGARS]) label.type = SUGARS;
+                else if (seen[CARBS] && !seen[PROTEINS] && seen[SUGARS] && !seen[POLYOLS] && named[POLYOLS]) label.type = POLYOLS;
+                else continue;
+            }
             if (seen[label.type]) continue;
             seen[label.type] = true;
             rows.add(label);
@@ -133,65 +171,167 @@ final class Table {
         }
         List<Place> grams = new ArrayList<>();
         for (Place row : rows) if (row.type != ENERGY) grams.add(row);
-        // При снимка под ъгъл колоната с числа е леко изместена спрямо надписите: търси се най-доброто изместване.
-        Place[] matched = null;
-        double shift = 0;
+        boolean units = false;
+        for (Place value : values) units |= isGram(value.unit);
+        double[] widths = new double[column.size()];
+        for (int i = 0; i < widths.length; i++) widths[i] = column.get(i).merged ? 0 : column.get(i).cell.width;
+        Arrays.sort(widths);
+        // При снимка под ъгъл колоната с числа е леко изместена спрямо надписите: пробват се няколко измествания
+        // и печели свързването, при което сметката с енергията излиза.
         double least = Double.MAX_VALUE;
-        for (int i = 0; i <= 16; i++) {
-            double tried = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 0.15 * line;
-            double[] cost = new double[1];
-            Place[] result1 = match(grams, column, line, tried, cost);
-            double total = cost[0] + 0.15 * Math.abs(tried) / line;
-            if (total < least - 1e-9) {
-                least = total;
-                matched = result1;
-                shift = tried;
+        double[] best = null;
+        List<List<Place>> variants = new ArrayList<>();
+        variants.add(grams);
+        Place last = column.get(column.size() - 1);
+        if (!seen[SALT] && seen[PROTEINS] && last.number <= 10) {
+            // Солта винаги е последна: пробва се и тя да е последното число, макар че надписът ѝ не е разчетен.
+            Place salt = new Place();
+            salt.type = SALT;
+            salt.across = last.across;
+            salt.end = last.across;
+            List<Place> more = new ArrayList<>(grams);
+            more.add(salt);
+            variants.add(more);
+        }
+        for (List<Place> variant : variants) {
+            List<Place[]> tried = new ArrayList<>();
+            for (int i = 0; i <= 16; i++) {
+                double shift = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 0.15 * line;
+                double[] cost = new double[1];
+                Place[] matched = match(variant, column, line, shift, cost);
+                boolean known = false;
+                for (Place[] old : tried) known |= Arrays.equals(old, matched);
+                if (known) continue;
+                tried.add(matched.clone());
+                for (int k = 0; k < matched.length; k++) {
+                    Place row = variant.get(k);
+                    Place value = matched[k];
+                    // Несигурно цяло число може да е с изгубени знаци след запетаята.
+                    boolean weak = value != null && !value.merged && !value.decimal && value.cell.confidence < 0.75;
+                    if (value != null && !value.merged && !weak) continue;
+                    if (row.again == null) {
+                        row.again = new Place[]{probe(weak ? value.across : row.across + shift, weak ? value.across : row.end + shift,
+                                center, ux, uy, widths[widths.length / 2], height, probe)};
+                    }
+                    Place again = row.again[0];
+                    if (again != null && (!weak || again.decimal && (int) again.number == (int) value.number)) matched[k] = again;
+                }
+                double[] total = {cost[0] + 0.15 * Math.abs(shift) / line};
+                double[] read = resolve(variant, matched, result[ENERGY], units, total);
+                if (total[0] < least - 1e-9) {
+                    least = total[0];
+                    best = read;
+                }
             }
         }
-        for (Place row : rows) {
-            row.across += shift;
-            row.end += shift;
+        if (best == null) return result;
+        // Под 1 г „белтъци“ без друга сол накрая е самата сол, преместена с ред.
+        if (best[PROTEINS] > 0 && best[PROTEINS] < 1 && (Double.isNaN(best[SALT]) || best[SALT] == best[PROTEINS]) && best[ENERGY] > 800) {
+            best[SALT] = best[PROTEINS];
+            best[PROTEINS] = Double.NaN;
         }
-        double[] widths = new double[column.size()];
-        for (int i = 0; i < widths.length; i++) widths[i] = column.get(i).cell.width;
-        Arrays.sort(widths);
+        return best;
+    }
+
+    private static boolean isGram(String unit) {
+        return unit.equals("g") || unit.equals("г") || unit.equals("д") || unit.equals("гр") || unit.equals("gr");
+    }
+
+    /**
+     * Възможните стойности на прочетеното число и колко е съмнителна всяка. „54 g“ често се чете като „549“,
+     * а запетаята се губи: „84 g“ вместо „8,4 g“.
+     */
+    private static List<double[]> readings(Place value, boolean grams) {
+        List<double[]> readings = new ArrayList<>();
+        String digits = value.digits;
+        boolean doubtful = grams && value.unit.isEmpty() && digits.length() > 1;
+        char end = digits.charAt(digits.length() - 1);
+        if (doubtful && "9680".indexOf(end) >= 0) {
+            String cut = digits.substring(0, digits.length() - 1);
+            if (cut.endsWith(".")) cut = cut.substring(0, cut.length() - 1);
+            // „9.69“ е „9,6 g“, но „9.9“ може да е и самото число.
+            boolean nine = end == '9' && digits.indexOf('.') != digits.length() - 2;
+            number(cut, nine ? 0 : 0.5, readings);
+            number(digits, nine ? 0.4 : 0, readings);
+        } else number(digits, 0, readings);
+        // С ясна мерна единица изгубена запетая е по-малко вероятна.
+        if (isGram(value.unit)) for (double[] reading : readings) if (reading[1] >= 1) reading[1] += 0.5;
+        Collections.sort(readings, (a, b) -> Double.compare(a[1], b[1]));
+        return readings;
+    }
+
+    private static void number(String digits, double doubt, List<double[]> readings) {
+        boolean decimal = digits.indexOf('.') >= 0;
+        double number = Double.parseDouble(digits);
+        // „020“ е „0,20“ с изгубена запетая.
+        if (!decimal && digits.length() > 1 && digits.charAt(0) == '0') {
+            readings.add(new double[]{Double.parseDouble("0." + digits.substring(1)), doubt + 0.2});
+            return;
+        }
+        if (number <= 100) readings.add(new double[]{number, doubt});
+        if (!decimal && number >= 10) readings.add(new double[]{number / 10, doubt + 1});
+    }
+
+    /** Избира прочитите, при които енергията излиза. В total се добавя колко е съмнителен изборът. */
+    private static double[] resolve(List<Place> rows, Place[] matched, double energy, boolean grams, double[] total) {
+        List<List<double[]>> choices = new ArrayList<>();
+        for (int type = 0; type < NAMES.length; type++) choices.add(new ArrayList<>(Collections.singletonList(new double[]{Double.NaN, 0})));
         for (int i = 0; i < matched.length; i++) {
-            Place row = grams.get(i);
-            Place value = matched[i] != null ? matched[i] : probe(row, center, ux, uy, widths[widths.length / 2], height, probe);
-            if (value == null) continue;
-            double most = row.type == SATURATED ? result[FAT] : row.type == SUGARS || row.type == POLYOLS ? result[CARBS] : 100;
-            if (Double.isNaN(most)) most = 100;
-            // Изгубена запетая: „84“ при наситени не може да е повече от всички мазнини.
-            if (value.number > most + 0.5 && !value.decimal && value.number / 10 <= most) value.number /= 10;
-            if (value.number <= most + 0.5) result[row.type] = value.number;
+            if (matched[i] == null) continue;
+            List<double[]> readings = readings(matched[i], grams);
+            readings.add(new double[]{Double.NaN, 1.6});
+            choices.set(rows.get(i).type, readings);
         }
-        // Солта винаги е последна: число след белтъците без разчетен надпис е тя.
-        Place last = column.get(column.size() - 1);
-        if (Double.isNaN(result[SALT]) && !Double.isNaN(result[PROTEINS]) && last.number <= 30 && !Arrays.asList(matched).contains(last)) result[SALT] = last.number;
-        return result;
+        double[] energies = {energy, energy < 900 ? energy * 4.184 : Double.NaN};
+        double[] best = null;
+        double least = Double.MAX_VALUE;
+        for (int e = 0; e < 2; e++) {
+            if (e == 1 && Double.isNaN(energies[1])) break;
+            for (double[] fat : choices.get(FAT)) for (double[] carbs : choices.get(CARBS)) for (double[] proteins : choices.get(PROTEINS))
+                for (double[] polyols : choices.get(POLYOLS)) for (double[] fibre : choices.get(FIBRE)) {
+                    double[] v = new double[NAMES.length];
+                    Arrays.fill(v, Double.NaN);
+                    v[ENERGY] = energies[e];
+                    v[FAT] = fat[0];
+                    v[CARBS] = carbs[0];
+                    v[PROTEINS] = proteins[0];
+                    v[POLYOLS] = polyols[0];
+                    v[FIBRE] = fibre[0];
+                    double cost = fat[1] + carbs[1] + proteins[1] + polyols[1] + fibre[1];
+                    cost += part(choices.get(SATURATED), fat[0], SATURATED, v);
+                    cost += part(choices.get(SUGARS), carbs[0] - (Double.isNaN(polyols[0]) ? 0 : polyols[0]), SUGARS, v);
+                    cost += part(choices.get(SALT), 100, SALT, v);
+                    int sound = sound(v);
+                    // Несметнатото е за предпочитане пред грешното, а сметнатото пред двете.
+                    cost += sound == 2 ? off(v) : sound == 1 ? 4 : 12;
+                    if (cost < least) {
+                        least = cost;
+                        best = v;
+                    }
+                }
+        }
+        total[0] += least;
+        return best;
+    }
+
+    /** Най-сигурният прочит, който не надвишава цялото. */
+    private static double part(List<double[]> choices, double most, int type, double[] v) {
+        for (double[] choice : choices) {
+            if (choice[0] > most + 0.5) continue;
+            v[type] = choice[0];
+            return choice[1];
+        }
+        return 2;
     }
 
     private static Place value(Ocr.Cell cell) {
-        Matcher matcher = NUMBER.matcher(cell.text.trim());
-        if (cell.confidence < 0.6 || !matcher.find()) return null;
+        // „8,4 g“ понякога се чете като „8Ag“.
+        Matcher matcher = NUMBER.matcher(cell.text.trim().replaceAll("(?<=\\d)[AА](?=\\s?[gг]$)", ",4"));
+        if (cell.confidence < 0.55 || !matcher.find()) return null;
         Place value = new Place();
         value.cell = cell;
-        value.decimal = matcher.group(2) != null;
-        value.number = Double.parseDouble(matcher.group(1) + (value.decimal ? "." + matcher.group(2) : ""));
-        value.unit = matcher.group(3).toLowerCase(java.util.Locale.ROOT);
+        value.read(matcher.group(1) + (matcher.group(2) == null ? "" : "." + matcher.group(2)), matcher.group(3));
         return value;
-    }
-
-    /** „9,6 g“ понякога се чете като „9,69“: ако другите числа имат g, последната деветка е тя. */
-    private static void nines(List<Place> values) {
-        int units = values.size() == 1 ? 2 : 0;
-        for (Place value : values) if (value.unit.equals("g") || value.unit.equals("г") || value.unit.equals("д")) units++;
-        if (units < 2) return;
-        for (Place value : values) {
-            if (!value.unit.isEmpty()) continue;
-            Matcher nine = Pattern.compile("(\\d+[.,]\\d+|\\d{2,3})\\s?9\\D*$").matcher(value.cell.text);
-            if (nine.find() && (value.decimal || value.number > 100 && value.number < 1000)) value.number = Double.parseDouble(nine.group(1).replace(',', '.'));
-        }
     }
 
     /** Първата колона с числа вдясно от надписите: тя е за 100 г. */
@@ -201,11 +341,11 @@ final class Table {
         List<Place> best = null;
         double bestPlace = 0;
         for (Place seed : values) {
-            if (seed.along < start) continue;
+            if (seed.merged || seed.along < start) continue;
             List<Place> column = new ArrayList<>();
             double sum = 0;
             for (Place value : values) {
-                if (Math.abs(value.along - seed.along) > Math.max(1.2 * height, (value.cell.width + seed.cell.width) / 2 * 0.8)) continue;
+                if (Math.abs(value.along - seed.along) > Math.max(1.2 * height, (value.merged || seed.merged ? 0 : value.cell.width + seed.cell.width) / 2 * 0.8)) continue;
                 column.add(value);
                 sum += value.along;
             }
@@ -225,6 +365,9 @@ final class Table {
         double joules = Double.NaN;
         double calories = Double.NaN;
         for (Place value : new ArrayList<>(column)) {
+            if (value.merged) continue;
+            // „2118 k“ се чете и като „21186“.
+            if (value.number > 3800 && value.unit.isEmpty() && !value.decimal) value.number = Math.floor(value.number / 10);
             boolean calorie = value.unit.startsWith("kc") || value.unit.startsWith("кк") || value.unit.startsWith("кс");
             boolean joule = value.unit.endsWith("j") || value.unit.equals("кдж") || value.unit.equals("kl") || value.unit.equals("ki");
             boolean near = row != null && value.across > row.across - line && value.across < row.end + line && value.number > 100 && !value.decimal;
@@ -285,16 +428,34 @@ final class Table {
     }
 
     /** Числото е слято с друг текст или пропуснато: препрочита се само мястото му в колоната. */
-    private static Place probe(Place row, double center, double ux, double uy, double width, double height, Probe probe) throws Exception {
-        Place best = null;
-        for (int i = 0; i < 10; i++) {
-            double across = row.across + (row.end - row.across) * (i % 5) / 4;
-            Place value = value(probe.read(center * ux - across * uy, center * uy + across * ux, ux, uy, width * 1.15, height * 0.85, i >= 5));
-            if (value != null) nines(Arrays.asList(value));
-            if (value == null || !value.unit.isEmpty() && "gгдg9".indexOf(value.unit.charAt(0)) < 0) continue;
-            if (best == null || value.cell.confidence > best.cell.confidence) best = value;
+    private static Place probe(double from, double to, double center, double ux, double uy, double width, double height, Probe probe) throws Exception {
+        List<Place> found = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            // Съседният надпис понякога опира в числото: накрая се гледа и по-тясно.
+            double wide = width * (i < 10 ? 1.15 : 0.9);
+            double across = from + (to - from) * (i % 5) / 4;
+            Place value = value(probe.read(center * ux - across * uy, center * uy + across * ux, ux, uy, wide, height * (i < 10 ? 0.85 : 1), i >= 5 && i < 10));
+            if (value != null && value.number <= 1000 && (value.unit.isEmpty() || isGram(value.unit))) found.add(value);
         }
-        return best != null && best.cell.confidence >= 0.7 ? best : null;
+        Place best = null;
+        for (Place value : found) if (best == null || value.cell.confidence > best.cell.confidence) best = value;
+        if (best == null || best.cell.confidence < 0.7) return null;
+        // Запетаята се губи по-лесно, отколкото се появява.
+        for (Place value : found) {
+            if (!best.decimal && value.decimal && (int) value.number == (int) best.number) return value;
+        }
+        return best;
+    }
+
+    /** Колко се разминава сметката: 0 при пълно съвпадение, 1 на границата на допустимото. */
+    private static double off(double[] v) {
+        return Math.abs(macros(v) - v[ENERGY]) / Math.max(45, 0.04 * v[ENERGY]);
+    }
+
+    private static double macros(double[] v) {
+        double polyols = Double.isNaN(v[POLYOLS]) ? 0 : v[POLYOLS];
+        double fibre = Double.isNaN(v[FIBRE]) ? 0 : v[FIBRE];
+        return 37 * v[FAT] + 17 * (v[CARBS] - polyols) + 10 * polyols + 17 * v[PROTEINS] + 8 * fibre;
     }
 
     /**
@@ -303,12 +464,9 @@ final class Table {
      */
     static int sound(double[] v) {
         if (v[SATURATED] > v[FAT] + 0.5 || v[SUGARS] > v[CARBS] + 0.5 || v[POLYOLS] > v[CARBS] + 0.5) return 0;
-        double polyols = Double.isNaN(v[POLYOLS]) ? 0 : v[POLYOLS];
-        double fibre = Double.isNaN(v[FIBRE]) ? 0 : v[FIBRE];
-        double sum = v[FAT] + v[CARBS] + v[PROTEINS];
-        if (sum > 102) return 0;
-        double energy = 37 * v[FAT] + 17 * (v[CARBS] - polyols) + 10 * polyols + 17 * v[PROTEINS] + 8 * fibre;
+        if (v[FAT] + v[CARBS] + v[PROTEINS] > 102) return 0;
+        double energy = macros(v);
         if (Double.isNaN(energy + v[ENERGY])) return 1;
-        return Math.abs(energy - v[ENERGY]) <= Math.max(45, 0.04 * v[ENERGY]) ? 2 : 0;
+        return off(v) <= 1 ? 2 : 0;
     }
 }

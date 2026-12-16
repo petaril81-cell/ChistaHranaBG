@@ -16,6 +16,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -375,7 +376,18 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] granted) {
         super.onRequestPermissionsResult(request, permissions, granted);
-        if (request == CAMERA_REQUEST && granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED) openCamera();
+        if (request == CAMERA_REQUEST && granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED) {
+            openCamera();
+        } else if (request == CAMERA_REQUEST) {
+            requestId++;
+            results.removeAllViews();
+            LinearLayout card = card(Color.WHITE);
+            card.addView(text(Lang.t("Камерата не е разрешена"), 19, TEXT, true));
+            card.addView(text(Lang.t("За да снимаш опаковката, отвори настройките → Разрешения → Камера и я разреши."), 16, TEXT, false));
+            secondary(card, "Отвори настройките", () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null))));
+            secondary(results, "Назад към продукта", this::loadProduct);
+        }
     }
 
     private void readPhoto() {
@@ -415,7 +427,14 @@ public class MainActivity extends Activity {
                     putValues(table, label);
                     if (known != null) {
                         JSONObject product = new JSONObject(known.toString());
+                        JSONObject fresh = new JSONObject(table.getJSONObject("nutriments").toString());
                         merge(product, table);
+                        // Таблицата е снимана нарочно: новите числа заменят старите, а липсващите остават от преди.
+                        JSONObject values = product.getJSONObject("nutriments");
+                        for (Iterator<String> keys = fresh.keys(); wantsTable && keys.hasNext(); ) {
+                            String key = keys.next();
+                            values.put(key, fresh.get(key));
+                        }
                         product.put("complete", true);
                         table = product;
                     }
@@ -490,7 +509,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.3 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.4 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -553,7 +572,7 @@ public class MainActivity extends Activity {
         }
         showAdditives(Additives.find(list(p, "additives_tags"), ingredients));
         showNutrition(Nutrition.of(values, list(p, "categories_tags"), string(p, "product_name") + " " + string(p, "product_name_bg"), ingredients,
-                string(p, "nutriscore_grade")));
+                string(p, "nutriscore_grade")), values);
         showIngredients(id, p);
         if (!p.optBoolean("from_photo") && (understood || !score.harmful.isEmpty())) {
             LinearLayout card = card(Color.WHITE);
@@ -708,11 +727,19 @@ public class MainActivity extends Activity {
     }
 
     /** Втора, отделна оценка: колко полезна е храната според хранителните ѝ стойности. */
-    private void showNutrition(Nutrition nutrition) {
+    private void showNutrition(Nutrition nutrition, JSONObject values) {
         LinearLayout card = card(Color.WHITE);
         if (nutrition == null) {
             card.addView(text(Lang.t("Полезност"), 18, TEXT, true));
-            TextView line = text(Lang.t("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна."), 15, TEXT, false);
+            List<String> missing = new ArrayList<>();
+            String[][] needed = {{"energy-kj_100g", "калории"}, {"sugars_100g", "захар"}, {"saturated-fat_100g", "наситени мазнини"},
+                    {"salt_100g", "сол"}, {"proteins_100g", "белтъчини"}};
+            for (String[] one : needed) {
+                if (Double.isNaN(values.optDouble(one[0])) && (!one[1].equals("калории") || Double.isNaN(values.optDouble("energy-kcal_100g")))) missing.add(Lang.t(one[1]));
+            }
+            TextView line = text(!missing.isEmpty() && missing.size() < 4
+                    ? Lang.t("За оценката липсва само:") + " " + TextUtils.join(", ", missing) + ". " + Lang.t("Снимай таблицата пак, останалото вече е запазено.")
+                    : Lang.t("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна."), 15, TEXT, false);
             line.setPadding(0, dp(6), 0, 0);
             card.addView(line);
             secondary(card, "Снимай таблицата", this::takeTable);

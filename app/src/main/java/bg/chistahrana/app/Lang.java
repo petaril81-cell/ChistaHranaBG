@@ -109,6 +109,11 @@ final class Lang {
         ENGLISH.put("Червено: рискова. Жълто: съмнителна или в големи количества. Синьо: без известен проблем при обичайна употреба.", "Red: risky. Yellow: questionable or only in large amounts. Blue: no known problem in normal use.");
         ENGLISH.put("Полезност", "Nutritional quality");
         ENGLISH.put("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна.", "No data on calories, protein and the other values. Photograph the nutrition table to calculate it.");
+        ENGLISH.put("За оценката липсва само:", "Only this is missing for the score:");
+        ENGLISH.put("Снимай таблицата пак, останалото вече е запазено.", "Photograph the table again, the rest is already saved.");
+        ENGLISH.put("Камерата не е разрешена", "The camera is not allowed");
+        ENGLISH.put("За да снимаш опаковката, отвори настройките → Разрешения → Камера и я разреши.", "To photograph the pack, open settings → Permissions → Camera and allow it.");
+        ENGLISH.put("Отвори настройките", "Open settings");
         ENGLISH.put("Чета таблицата…", "Reading the table…");
         ENGLISH.put("Таблицата не се чете добре", "The table is hard to read");
         ENGLISH.put("Снимай само хранителната информация на 100 г: отблизо, на светло и без отблясъци. Трябва да се виждат и думите, и числата.", "Photograph only the nutrition facts per 100 g: up close, in good light and without glare. Both the words and the numbers must be visible.");
