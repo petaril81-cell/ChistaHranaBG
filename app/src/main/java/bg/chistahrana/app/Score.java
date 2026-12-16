@@ -8,9 +8,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Оценка 0–100: започва от 100 и отнема точки за рискови съставки, захар, сол, наситени мазнини и
+ * Вредност 0–100, като 0 е най-добре: започва от 0 и добавя точки за рискови съставки, захар, сол, наситени мазнини и
  * ултрапреработка. Тежестите са избор на приложението, не официален стандарт.
- * Алергените не отнемат точки: те са опасни само за хората с алергия и се показват отделно.
+ * Алергените не добавят точки: те са опасни само за хората с алергия и се показват отделно.
  */
 final class Score {
     static final class Item {
@@ -27,15 +27,15 @@ final class Score {
 
     /** Намерени рискови съставки. */
     final List<Item> harmful = new ArrayList<>();
-    /** Останалите причини за отнети точки. */
+    /** Останалите причини за добавени точки. */
     final List<Item> other = new ArrayList<>();
-    int value = 100;
-    /** Оценката е свалена до 49 заради съставка с най-висок риск. */
+    int value = 0;
+    /** Оценката е вдигната до 51 заради съставка с най-висок риск. */
     boolean capped;
 
-    /** Без рискови съставки и без нито едно сериозно отнемане. */
+    /** Без рискови съставки и без нито една сериозна добавка. */
     boolean good() {
-        if (value < 75 || !harmful.isEmpty()) return false;
+        if (value > 25 || !harmful.isEmpty()) return false;
         for (Item item : other) if (item.points >= 10) return false;
         return true;
     }
@@ -93,9 +93,9 @@ final class Score {
         nutrient(Lang.t("Наситени мазнини"), saturated, saturatedLevel, 1.5, 5, 15);
         nutrient(Lang.t("Сол"), salt, saltLevel, 0.3, 1.5, 25);
         if (nova == 4) add(other, Lang.t("Ултрапреработена храна"), Lang.t("NOVA група 4"), 10);
-        value = Math.max(0, value);
-        capped = value > 49 && (nitrites || trans || numbers.contains(171));
-        if (capped) value = 49;
+        value = Math.min(100, value);
+        capped = value < 51 && (nitrites || trans || numbers.contains(171));
+        if (capped) value = 51;
     }
 
     private void group(TreeSet<Integer> found, int points, String name, String reason, int... codes) {
@@ -117,6 +117,6 @@ final class Score {
 
     private void add(List<Item> list, String name, String reason, int points) {
         list.add(new Item(name, reason, points));
-        value -= points;
+        value += points;
     }
 }

@@ -509,7 +509,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.4 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.5 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -639,7 +639,7 @@ public class MainActivity extends Activity {
 
     private void showScore(Score score) {
         boolean good = score.good();
-        int color = good ? GREEN : score.value >= 50 ? AMBER : RED;
+        int color = good ? GREEN : score.value <= 50 ? AMBER : RED;
         LinearLayout card = card(Color.WHITE);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView heading = text(Lang.t("Оценка за вредни съставки"), 16, MUTED, true);
@@ -651,27 +651,27 @@ public class MainActivity extends Activity {
         // Двете оценки имат постоянен цвят, за да се различават; изводът се вижда от думите под числото.
         number.setBackground(round(RED, 70));
         card.addView(number, new LinearLayout.LayoutParams(dp(140), dp(140)));
-        TextView words = text(Lang.t(good ? "Добър избор" : score.value >= 50 ? "Консумирай умерено" : "По-добре избягвай"), 22, color, true);
+        TextView words = text(Lang.t(good ? "Добър избор" : score.value <= 50 ? "Консумирай умерено" : "По-добре избягвай"), 22, color, true);
         words.setGravity(Gravity.CENTER);
         words.setPadding(0, dp(10), 0, 0);
         card.addView(words);
-        TextView scale = text(Lang.t(score.capped ? "Най-много 49 от 100, защото има съставка с висок риск" : "от 0 до 100"), 14, MUTED, false);
+        TextView scale = text(Lang.t(score.capped ? "Най-малко 51 от 100, защото има съставка с висок риск" : "от 0 до 100"), 14, MUTED, false);
         scale.setGravity(Gravity.CENTER);
         card.addView(scale);
-        TextView better = text(Lang.t("По-високото число е по-добре"), 15, TEXT, true);
+        TextView better = text(Lang.t("По-ниското число е по-добре"), 15, TEXT, true);
         better.setGravity(Gravity.CENTER);
         card.addView(better);
         LinearLayout details = details(card);
-        detail(details, Lang.t("Всеки продукт започва от"), "100", TEXT);
-        for (Score.Item item : score.harmful) detail(details, item.name, "−" + item.points, RED);
-        for (Score.Item item : score.other) detail(details, item.name + (item.reason.isEmpty() ? "" : ": " + item.reason), "−" + item.points, RED);
-        if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-много"), "49", RED);
+        detail(details, Lang.t("Всеки продукт започва от"), "0", TEXT);
+        for (Score.Item item : score.harmful) detail(details, item.name, "+" + item.points, RED);
+        for (Score.Item item : score.other) detail(details, item.name + (item.reason.isEmpty() ? "" : ": " + item.reason), "+" + item.points, RED);
+        if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-малко"), "51", RED);
         detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), RED);
-        for (String line : new String[]{"100 е най-добре, 0 е най-зле. Под 50: по-добре избягвай. От 50 нагоре: консумирай умерено. "
-                + "Добър избор е от 75 нагоре, ако няма вредни съставки и нищо не отнема 10 или повече точки.",
-                "Колко се отнема: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 25, нитрати 15, много наситени мазнини 15, "
+        for (String line : new String[]{"0 е най-добре, 100 е най-зле. Над 50: по-добре избягвай. До 50: консумирай умерено. "
+                + "Добър избор е до 25, ако няма вредни съставки и нищо не добавя 10 или повече точки.",
+                "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 25, нитрати 15, много наситени мазнини 15, "
                 + "много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. "
-                + "При средно количество сол, мазнини или захар се отнема половината.",
+                + "При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
                 "Точките са избор на приложението според известния риск, не са официален стандарт."}) {
             TextView words2 = text(Lang.t(line), 14, TEXT, false);
             words2.setPadding(0, dp(12), 0, 0);
@@ -679,7 +679,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Всичко, което сваля оценката, в червено с отнетите точки. */
+    /** Всичко, което вдига вредността, в червено с добавените точки. */
     private void showHarmful(Score score, boolean unknown) {
         List<Score.Item> items = new ArrayList<>(score.harmful);
         items.addAll(score.other);
@@ -695,7 +695,7 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setPadding(0, dp(12), 0, 0);
             row.addView(text(item.name, 17, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
-            row.addView(text("−" + item.points, 17, Color.WHITE, true));
+            row.addView(text("+" + item.points, 17, Color.WHITE, true));
             card.addView(row);
             if (!item.reason.isEmpty()) card.addView(text(item.reason, 14, Color.WHITE, false));
         }
