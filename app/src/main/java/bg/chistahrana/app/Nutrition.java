@@ -4,6 +4,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -23,7 +24,32 @@ final class Nutrition {
     private static final Pattern CHEESE = Pattern.compile("сирене|кашкавал|cheese", FLAGS);
     private static final Pattern FATS = Pattern.compile("en:(?:fats|vegetable-oils|vegetable-fats|olive-oils|butters|creams|nuts|seeds|nuts-and-their-products)(?=[,\\]])");
 
+    /** Един ред от сметката: колко точки носи стойността. */
+    static final class Part {
+        final String name;
+        final String amount;
+        final int points;
+        final int most;
+        /** Намалява точките, вместо да ги увеличава. */
+        final boolean plus;
+
+        private Part(String name, String amount, int points, int most, boolean plus) {
+            this.name = Lang.t(name);
+            this.amount = amount;
+            this.points = points;
+            this.most = most;
+            this.plus = plus;
+        }
+    }
+
     final int value;
+    /** Сборът на точките; смислен е само ако има parts. */
+    private int total;
+    private boolean drink;
+    /** Празно, ако оценката идва от готовата буква в базата. */
+    final List<Part> parts = new ArrayList<>();
+    /** Белтъчините не помагат на оценката, защото минусите са твърде много. */
+    boolean proteinIgnored;
     final List<String> good = new ArrayList<>();
     final List<String> bad = new ArrayList<>();
     /** Няма данни за фибрите: оценката може да е малко по-ниска от истинската. */
@@ -73,6 +99,17 @@ final class Nutrition {
                 ? energy <= 4 && score <= 0 ? 100 : scale(score, new double[]{-7, 2, 6, 9, 20}, new double[]{80, 65, 45, 22, 0})
                 : scale(score, new double[]{-10, 0, 2, 10, 18, 40}, new double[]{100, 80, 65, 45, 22, 0});
         Nutrition result = new Nutrition((int) Math.round(value), Double.isNaN(fibre));
+        result.total = score;
+        result.drink = drink;
+        result.proteinIgnored = !countProtein && proteinPoints > 0;
+        result.parts.add(new Part("Калории", Math.round(energy / 4.184) + " kcal", energyPoints, 10, false));
+        result.parts.add(new Part("Захари", grams(sugars), sugarPoints, drink ? 10 : 15, false));
+        result.parts.add(new Part("Наситени мазнини", grams(saturated), fatPoints, 10, false));
+        result.parts.add(new Part("Сол", grams(salt), saltPoints, 20, false));
+        if (drink && sweetener) result.parts.add(new Part("Подсладители", "", 4, 4, false));
+        result.parts.add(new Part("Белтъчини", grams(proteins), countProtein ? proteinPoints : 0, 7, true));
+        if (!Double.isNaN(fibre)) result.parts.add(new Part("Фибри", grams(fibre), fibrePoints, 5, true));
+        if (fruitPoints > 0) result.parts.add(new Part("Плодове и зеленчуци", Math.round(fruit) + "%", fruitPoints, drink ? 6 : 5, true));
         if (countProtein && proteinPoints >= 4) result.good.add(Lang.t("белтъчини"));
         if (fibrePoints >= 2) result.good.add(Lang.t("фибри"));
         if (fruitPoints > 0) result.good.add(Lang.t("плодове и зеленчуци"));
@@ -82,6 +119,19 @@ final class Nutrition {
         if (energyPoints >= 5) result.bad.add(Lang.t("калории"));
         if (drink && sweetener) result.bad.add(Lang.t("подсладители"));
         return result;
+    }
+
+    /** Сборът и какво означава той, с думи. */
+    String summary() {
+        if (parts.isEmpty()) return Lang.t("За този продукт е взета готовата оценка Nutri-Score от базата.");
+        return Lang.t("Общо точки:") + " " + total + ". " + Lang.t("Колкото по-малко, толкова по-добре.") + " "
+                + Lang.t(drink ? "За напитки: до 2 е добре, от 3 до 6 е средно, над 6 е слабо." : "До 2 е добре, от 3 до 10 е средно, над 10 е слабо.")
+                + (proteinIgnored ? " " + Lang.t("Белтъчините не се броят, когато минусите са 11 или повече.") : "");
+    }
+
+    private static String grams(double value) {
+        String text = String.format(Locale.ROOT, "%.2f", value).replaceAll("\\.?0+$", "");
+        return Lang.english ? text + " g" : text.replace('.', ',') + " г";
     }
 
     private static int points(double amount, double[] limits) {

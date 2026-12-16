@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -463,7 +464,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/3.9 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.0 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -685,6 +686,23 @@ public class MainActivity extends Activity {
         TextView note = text(Lang.t("От 0 до 100, по формулата на Nutri-Score за 100 г.") + (nutrition.noFibre ? " " + Lang.t("Фибрите не са посочени.") : ""), 13, MUTED, false);
         note.setPadding(0, dp(8), 0, 0);
         card.addView(note);
+        // Разяснението стои скрито, за да остане екранът кратък.
+        LinearLayout details = column();
+        details.setVisibility(View.GONE);
+        for (Nutrition.Part part : nutrition.parts) {
+            LinearLayout line = new LinearLayout(this);
+            line.setPadding(0, dp(10), 0, 0);
+            line.addView(text(part.name + (part.amount.isEmpty() ? "" : ": " + part.amount), 15, TEXT, false), new LinearLayout.LayoutParams(0, -2, 1));
+            int shade = part.points == 0 ? MUTED : part.plus ? GREEN : part.points * 2 >= part.most ? RED : AMBER;
+            String points = part.points == 0 ? "0" : (part.plus ? "−" : "+") + part.points;
+            line.addView(text(points + " (" + Lang.t("най-много") + " " + part.most + ")", 15, shade, true));
+            details.addView(line);
+        }
+        TextView summary = text(nutrition.summary(), 14, TEXT, false);
+        summary.setPadding(0, dp(12), 0, 0);
+        details.addView(summary);
+        secondary(card, "Как е оценено?", () -> details.setVisibility(details.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+        card.addView(details);
     }
 
     /** Показва съставките веднага; ако са на друг език, ги превежда сам и ги подменя. */

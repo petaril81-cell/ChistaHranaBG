@@ -31,9 +31,12 @@ final class Label {
     static final String POLYOLS = "полиоли|polyols?|poliole|polyole|mehrwertige";
     private static final String[] VALUES = {SUGARS, SATURATED, SALT, PROTEINS, FIBRE, FAT, CARBS, POLYOLS, "kj|kcal|енергия|energy|energie|energia"};
     /** Производител, телефон, сайт и дълги номера, попаднали между съставките. */
-    private static final Pattern NOISE = Pattern.compile("произведено\\s+в\\s+българия|(?:produced|made)\\s+in\\s+bulgaria\\.?|"
+    private static final Pattern NOISE = Pattern.compile("(?<!\\p{L})\\p{L}*(?:зведен|извед)\\p{L}*\\s+в\\s+българия\\.?|(?:produced|made)\\s+in\\s+bulgaria\\.?|"
             + "(?:тел|tel|phone|факс|fax)\\s*[.:]+\\s*[+\\d][\\d\\s/()-]{5,},?|\\+359[\\d\\s/()-]{6,},?|(?:https?://)?www\\.[\\w.-]+|"
-            + "[\\w.-]+@[\\w.-]+|(?<![\\d,.])\\d[\\d ]{8,}\\d(?![\\d,.%])", FLAGS);
+            + "[\\w.-]+@[\\w.-]+|(?<![\\d,.])\\d[\\d ]{8,}\\d(?![\\d,.%])|"
+            // Отпечатаните дата, час и партида. Числата в списъка са проценти, грамове или Е-номера.
+            + "(?<![\\d,.])(?:\\d{1,4}[\\s./]+){0,3}\\d{2}:\\d{2}(?::\\d{2})?(?!\\d)|(?<![\\d,.])\\d{1,2}[./]\\d{1,2}[./]\\d{2,4}(?!\\d)|"
+            + "(?<![\\p{L}\\d,.:-])(?<![eеi]\\s)\\d{4,}(?!\\d|[,.]\\d|\\s?(?:%|\\p{L}{1,2}(?!\\p{L})))", FLAGS);
     /** Чести думи от съставките: в тях се поправят една-две сгрешени букви. */
     private static final String[] WORDS = ("съставки растителна растително растителни мазнина мазнини палмова палмово палмов палмоядкова хидрогенирана хидрогенирани "
             + "частично слънчогледово рапично пшенично брашно царевично царевична нишесте захар глюкозен глюкозо фруктозен сироп декстроза малтодекстрин "
@@ -175,7 +178,7 @@ final class Label {
             language = best.matches("(?s).*\\p{IsCyrillic}.*") ? "bg" : "en";
         }
         // Надписи от съседната колона, които не са край на списъка.
-        best = NOISE.matcher(best).replaceAll(" ");
+        best = NOISE.matcher(best).replaceAll(" ").replaceAll("\\(\\s*\\(", "(");
         if (language.equals("bg")) best = best.substring(0, Math.min(best.length(), foreign(best)));
         int end = end(best);
         boolean complete = end >= 0;
@@ -187,10 +190,11 @@ final class Label {
         }
         // Букви, които ги няма в българския.
         if (language.equals("bg")) best = best.replace('ы', 'ъ').replace('э', 'е');
-        best = best.replace(String.valueOf(Ocr.UNCLEAR), "").replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{Ll})", "").replaceAll("\\s+", " ").trim();
+        best = best.replace(String.valueOf(Ocr.UNCLEAR), "").replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{Ll})", "").replaceAll("\\s+", " ").replaceAll(" (?=[,;)])", "").trim();
         if (!complete && (best.endsWith(",") || best.endsWith("-") || best.endsWith(":")
                 || count(best, '(') > count(best, ')'))) unclear++;
-        ingredients = correct(best);
+        // Изгубен край на реда: „соев лецити“, „ка прах“.
+        ingredients = correct(best).replaceAll("(?<!\\p{L})([Лл])ецити(?!\\p{L})", "$1ецитин").replaceAll("(?<!\\p{L})ка прах(?!\\p{L})", "какао прах");
     }
 
     /** Избира четенето, при което сметката с енергията излиза; null, ако и двете са с видима грешка. */
@@ -284,7 +288,7 @@ final class Label {
         while (word.find()) {
             String value = word.group().toLowerCase(Locale.ROOT);
             String closest = null;
-            int least = value.length() >= 9 ? 3 : 2;
+            int least = value.length() >= 8 ? 3 : 2;
             String whole = value;
             for (String known : WORDS) {
                 if (known.equals(value)) {

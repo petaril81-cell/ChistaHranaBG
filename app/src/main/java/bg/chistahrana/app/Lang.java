@@ -117,5 +117,18 @@ final class Lang {
         ENGLISH.put("Минус:", "Minus:");
         ENGLISH.put("От 0 до 100, по формулата на Nutri-Score за 100 г.", "0 to 100, based on the Nutri-Score formula per 100 g.");
         ENGLISH.put("Фибрите не са посочени.", "Fibre is not stated.");
+        ENGLISH.put("Как е оценено?", "How is this scored?");
+        ENGLISH.put("най-много", "max");
+        ENGLISH.put("Калории", "Calories");
+        ENGLISH.put("Подсладители", "Sweeteners");
+        ENGLISH.put("Белтъчини", "Protein");
+        ENGLISH.put("Фибри", "Fibre");
+        ENGLISH.put("Плодове и зеленчуци", "Fruit and vegetables");
+        ENGLISH.put("За този продукт е взета готовата оценка Nutri-Score от базата.", "This product uses the ready-made Nutri-Score grade from the database.");
+        ENGLISH.put("Общо точки:", "Total points:");
+        ENGLISH.put("Колкото по-малко, толкова по-добре.", "Fewer is better.");
+        ENGLISH.put("За напитки: до 2 е добре, от 3 до 6 е средно, над 6 е слабо.", "For drinks: up to 2 is good, 3 to 6 is average, above 6 is poor.");
+        ENGLISH.put("До 2 е добре, от 3 до 10 е средно, над 10 е слабо.", "Up to 2 is good, 3 to 10 is average, above 10 is poor.");
+        ENGLISH.put("Белтъчините не се броят, когато минусите са 11 или повече.", "Protein does not count when the negative points are 11 or more.");
     }
 }
