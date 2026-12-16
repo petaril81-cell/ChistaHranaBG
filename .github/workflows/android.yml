@@ -25,6 +25,25 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # Моделите за четене на етикети (PP-OCRv5, Apache 2.0) се вграждат в приложението; проверява се, че са точно очакваните.
+      - name: Download label models
+        run: |
+          mkdir -p app/src/main/assets/ocr
+          cd app/src/main/assets/ocr
+          base=https://github.com/GreatV/oar-ocr/releases/download/v0.3.0
+          curl -fsSL --retry 3 -o detect.onnx $base/pp-ocrv5_mobile_det.onnx
+          curl -fsSL --retry 3 -o cyrillic.onnx $base/cyrillic_pp-ocrv5_mobile_rec.onnx
+          curl -fsSL --retry 3 -o cyrillic.txt $base/ppocrv5_cyrillic_dict.txt
+          curl -fsSL --retry 3 -o latin.onnx $base/latin_pp-ocrv5_mobile_rec.onnx
+          curl -fsSL --retry 3 -o latin.txt $base/ppocrv5_latin_dict.txt
+          sha256sum -c <<'SUMS'
+          1eb7b4f7ab657ebd1c66d5f79bca7497f29768a2e3c15e52daecbba1a8e4a039  detect.onnx
+          a18d96d7c8d73d90f2ed056549caa1de3a8e6cb744cccba16cd593ea8cd2d569  cyrillic.onnx
+          db40aa52ceb112055be80c694afdf655d5d2c4f7873704524cc16a447ca913ba  cyrillic.txt
+          e3a6bfeea1c8a01d6fccfd480a0bd363fd907f8c65931e228bb2736f5c3e142f  latin.onnx
+          ccbcc45730b3fbbd9050c5bc74db6a99067141ef1035e3d14889a84a6b9b1aff  latin.txt
+          SUMS
+
       - name: Build APK
         run: gradle assembleDebug
 
