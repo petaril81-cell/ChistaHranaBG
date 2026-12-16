@@ -510,7 +510,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.6 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.7 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -746,17 +746,23 @@ public class MainActivity extends Activity {
             secondary(card, "Снимай таблицата", this::takeTable);
             return;
         }
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(text(Lang.t("Полезност"), 18, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView number = text(String.valueOf(nutrition.value), 24, TEXT, true);
+        // Същият вид и размер като оценката за вредни съставки.
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView heading = text(Lang.t("Полезност"), 16, MUTED, true);
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(0, 0, 0, dp(10));
+        card.addView(heading);
+        TextView number = text(String.valueOf(nutrition.value), 60, TEXT, true);
         number.setGravity(Gravity.CENTER);
-        number.setBackground(round(PALE_GREEN, 28));
-        row.addView(number, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        card.addView(row);
-        if (!nutrition.good.isEmpty()) card.addView(text(Lang.t("Плюс:") + " " + TextUtils.join(", ", nutrition.good), 15, GREEN, true));
-        if (!nutrition.bad.isEmpty()) card.addView(text(Lang.t("Минус:") + " " + TextUtils.join(", ", nutrition.bad), 15, RED, true));
-        TextView note = text(Lang.t("По-високото число е по-добре") + ". " + Lang.t("От 0 до 100, по формулата на Nutri-Score за 100 г.") + (nutrition.noFibre ? " " + Lang.t("Фибрите не са посочени.") : ""), 13, MUTED, false);
+        number.setBackground(round(PALE_GREEN, 70));
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(140), dp(140));
+        size.bottomMargin = dp(10);
+        card.addView(number, size);
+        if (!nutrition.good.isEmpty()) card.addView(centered(Lang.t("Плюс:") + " " + TextUtils.join(", ", nutrition.good), 15, GREEN, true));
+        if (!nutrition.bad.isEmpty()) card.addView(centered(Lang.t("Минус:") + " " + TextUtils.join(", ", nutrition.bad), 15, RED, true));
+        card.addView(centered(Lang.t("от 0 до 100"), 14, MUTED, false));
+        card.addView(centered(Lang.t("По-високото число е по-добре"), 15, TEXT, true));
+        TextView note = centered(Lang.t("По формулата на Nutri-Score за 100 г.") + (nutrition.noFibre ? " " + Lang.t("Фибрите не са посочени.") : ""), 13, MUTED, false);
         note.setPadding(0, dp(8), 0, 0);
         card.addView(note);
         LinearLayout details = details(card);
@@ -882,6 +888,12 @@ public class MainActivity extends Activity {
         view.setTextSize(size);
         view.setTextColor(color);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
+    }
+
+    private TextView centered(String value, int size, int color, boolean bold) {
+        TextView view = text(value, size, color, bold);
+        view.setGravity(Gravity.CENTER);
         return view;
     }
 

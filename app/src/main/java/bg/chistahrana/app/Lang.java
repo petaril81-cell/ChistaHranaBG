@@ -124,7 +124,7 @@ final class Lang {
         ENGLISH.put("Снимай таблицата", "Photograph the nutrition table");
         ENGLISH.put("Плюс:", "Plus:");
         ENGLISH.put("Минус:", "Minus:");
-        ENGLISH.put("От 0 до 100, по формулата на Nutri-Score за 100 г.", "0 to 100, based on the Nutri-Score formula per 100 g.");
+        ENGLISH.put("По формулата на Nutri-Score за 100 г.", "Based on the Nutri-Score formula per 100 g.");
         ENGLISH.put("Фибрите не са посочени.", "Fibre is not stated.");
         ENGLISH.put("Как е оценено?", "How is this scored?");
         ENGLISH.put("Начало, преди минусите и плюсовете", "Start, before minuses and pluses");
