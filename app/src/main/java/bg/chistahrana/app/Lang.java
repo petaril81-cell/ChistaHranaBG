@@ -118,17 +118,13 @@ final class Lang {
         ENGLISH.put("От 0 до 100, по формулата на Nutri-Score за 100 г.", "0 to 100, based on the Nutri-Score formula per 100 g.");
         ENGLISH.put("Фибрите не са посочени.", "Fibre is not stated.");
         ENGLISH.put("Как е оценено?", "How is this scored?");
-        ENGLISH.put("най-много", "max");
+        ENGLISH.put("Начало, преди минусите и плюсовете", "Start, before minuses and pluses");
         ENGLISH.put("Калории", "Calories");
         ENGLISH.put("Подсладители", "Sweeteners");
         ENGLISH.put("Белтъчини", "Protein");
         ENGLISH.put("Фибри", "Fibre");
         ENGLISH.put("Плодове и зеленчуци", "Fruit and vegetables");
         ENGLISH.put("За този продукт е взета готовата оценка Nutri-Score от базата.", "This product uses the ready-made Nutri-Score grade from the database.");
-        ENGLISH.put("Общо точки:", "Total points:");
-        ENGLISH.put("Колкото по-малко точки, толкова по-висока оценка.", "The fewer the points, the higher the score.");
-        ENGLISH.put("оценка", "score");
-        ENGLISH.put("от 100.", "out of 100.");
         ENGLISH.put("По-високото число е по-добре", "A higher number is better");
         ENGLISH.put("Всеки продукт започва от", "Every product starts at");
         ENGLISH.put("Съставка с висок риск: най-много", "High-risk ingredient: at most");
@@ -138,9 +134,9 @@ final class Lang {
         ENGLISH.put("Колко се отнема: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 25, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се отнема половината.",
                 "Points taken away: trans fats 40, titanium dioxide 30, nitrites 25, processed meat 25, high salt 25, nitrates 15, high saturated fat 15, high sugar 10, palm oil 10, synthetic colours 10, sulphites 10, ultra-processed food 10, phosphates 7, sorbates 5, aspartame 5. Medium amounts of salt, fat or sugar take away half.");
         ENGLISH.put("Точките са избор на приложението според известния риск, не са официален стандарт.", "The points are this app's own choice based on known risk, not an official standard.");
-        ENGLISH.put("Калориите, захарите, наситените мазнини и солта добавят точки и свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците махат точки и я вдигат.",
-                "Calories, sugars, saturated fat and salt add points and lower the score. Protein, fibre, fruit and vegetables remove points and raise it.");
+        ENGLISH.put("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.",
+                "Calories, sugars, saturated fat and salt lower the score. Protein, fibre, fruit and vegetables raise it.");
         ENGLISH.put("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.", "100 is best, 0 is worst: 65 and up is good, 45 to 64 is average, below 45 is poor.");
-        ENGLISH.put("Белтъчините не се броят, когато минусите са 11 или повече.", "Protein does not count when the negative points are 11 or more.");
+        ENGLISH.put("Тук белтъчините не вдигат оценката, защото минусите са много.", "Protein does not raise the score here, because there are too many minuses.");
     }
 }

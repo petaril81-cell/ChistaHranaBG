@@ -487,7 +487,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.1 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.2 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -729,11 +729,13 @@ public class MainActivity extends Activity {
         note.setPadding(0, dp(8), 0, 0);
         card.addView(note);
         LinearLayout details = details(card);
+        if (!nutrition.parts.isEmpty()) detail(details, Lang.t("Начало, преди минусите и плюсовете"), String.valueOf(nutrition.start), TEXT);
         for (Nutrition.Part part : nutrition.parts) {
-            int shade = part.points == 0 ? MUTED : part.plus ? GREEN : part.points * 2 >= part.most ? RED : AMBER;
-            String points = part.points == 0 ? "0" : (part.plus ? "−" : "+") + part.points;
-            detail(details, part.name + (part.amount.isEmpty() ? "" : ": " + part.amount), points + " (" + Lang.t("най-много") + " " + part.most + ")", shade);
+            int shade = part.change == 0 ? MUTED : part.change > 0 ? GREEN : RED;
+            String change = part.change == 0 ? "0" : (part.change > 0 ? "+" : "−") + Math.abs(part.change);
+            detail(details, part.name + (part.amount.isEmpty() ? "" : ": " + part.amount), change, shade);
         }
+        if (!nutrition.parts.isEmpty()) detail(details, Lang.t("Крайна оценка"), String.valueOf(nutrition.value), color);
         TextView summary = text(nutrition.summary(), 14, TEXT, false);
         summary.setPadding(0, dp(12), 0, 0);
         details.addView(summary);

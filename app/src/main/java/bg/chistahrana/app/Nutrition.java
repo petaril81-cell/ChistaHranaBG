@@ -24,27 +24,27 @@ final class Nutrition {
     private static final Pattern CHEESE = Pattern.compile("сирене|кашкавал|cheese", FLAGS);
     private static final Pattern FATS = Pattern.compile("en:(?:fats|vegetable-oils|vegetable-fats|olive-oils|butters|creams|nuts|seeds|nuts-and-their-products)(?=[,\\]])");
 
-    /** Един ред от сметката: колко точки носи стойността. */
+    /** Един ред от сметката: с колко стойността сваля или вдига оценката. */
     static final class Part {
         final String name;
         final String amount;
-        final int points;
-        final int most;
-        /** Намалява точките, вместо да ги увеличава. */
-        final boolean plus;
+        /** Точките по Nutri-Score; не се показват, защото при тях по-малкото е по-добро. */
+        private final int points;
+        private final boolean plus;
+        /** Промяната в оценката 0–100. */
+        int change;
 
-        private Part(String name, String amount, int points, int most, boolean plus) {
+        private Part(String name, String amount, int points, boolean plus) {
             this.name = Lang.t(name);
             this.amount = amount;
             this.points = points;
-            this.most = most;
             this.plus = plus;
         }
     }
 
     final int value;
-    /** Сборът на точките; смислен е само ако има parts. */
-    private int total;
+    /** Оценката преди минусите и плюсовете; смислена е само ако има parts. */
+    int start;
     /** Празно, ако оценката идва от готовата буква в базата. */
     final List<Part> parts = new ArrayList<>();
     /** Белтъчините не помагат на оценката, защото минусите са твърде много. */
@@ -94,20 +94,21 @@ final class Nutrition {
         boolean countProtein = drink || negative < 11 || cheese;
         int score = negative - fibrePoints - fruitPoints - (countProtein ? proteinPoints : 0);
         // Границите са тези между буквите A–E; водата е единствената напитка с най-висока оценка.
-        double value = drink
-                ? energy <= 4 && score <= 0 ? 100 : scale(score, new double[]{-7, 2, 6, 9, 20}, new double[]{80, 65, 45, 22, 0})
-                : scale(score, new double[]{-10, 0, 2, 10, 18, 40}, new double[]{100, 80, 65, 45, 22, 0});
-        Nutrition result = new Nutrition((int) Math.round(value), Double.isNaN(fibre));
-        result.total = score;
+        boolean water = drink && energy <= 4 && score <= 0;
+        Nutrition result = new Nutrition(water ? 100 : value(score, drink), Double.isNaN(fibre));
         result.proteinIgnored = !countProtein && proteinPoints > 0;
-        result.parts.add(new Part("Калории", Math.round(energy / 4.184) + " kcal", energyPoints, 10, false));
-        result.parts.add(new Part("Захари", grams(sugars), sugarPoints, drink ? 10 : 15, false));
-        result.parts.add(new Part("Наситени мазнини", grams(saturated), fatPoints, 10, false));
-        result.parts.add(new Part("Сол", grams(salt), saltPoints, 20, false));
-        if (drink && sweetener) result.parts.add(new Part("Подсладители", "", 4, 4, false));
-        result.parts.add(new Part("Белтъчини", grams(proteins), countProtein ? proteinPoints : 0, 7, true));
-        if (!Double.isNaN(fibre)) result.parts.add(new Part("Фибри", grams(fibre), fibrePoints, 5, true));
-        if (fruitPoints > 0) result.parts.add(new Part("Плодове и зеленчуци", Math.round(fruit) + "%", fruitPoints, drink ? 6 : 5, true));
+        result.parts.add(new Part("Калории", Math.round(energy / 4.184) + " kcal", energyPoints, false));
+        result.parts.add(new Part("Захари", grams(sugars), sugarPoints, false));
+        result.parts.add(new Part("Наситени мазнини", grams(saturated), fatPoints, false));
+        result.parts.add(new Part("Сол", grams(salt), saltPoints, false));
+        if (drink && sweetener) result.parts.add(new Part("Подсладители", "", 4, false));
+        result.parts.add(new Part("Белтъчини", grams(proteins), countProtein ? proteinPoints : 0, true));
+        if (!Double.isNaN(fibre)) result.parts.add(new Part("Фибри", grams(fibre), fibrePoints, true));
+        if (fruitPoints > 0) result.parts.add(new Part("Плодове и зеленчуци", Math.round(fruit) + "%", fruitPoints, true));
+        int lowest = water ? 100 : value(negative, drink);
+        result.start = water ? 100 : value(0, drink);
+        result.share(lowest - result.start, false);
+        result.share(result.value - lowest, true);
         if (countProtein && proteinPoints >= 4) result.good.add(Lang.t("белтъчини"));
         if (fibrePoints >= 2) result.good.add(Lang.t("фибри"));
         if (fruitPoints > 0) result.good.add(Lang.t("плодове и зеленчуци"));
@@ -119,14 +120,32 @@ final class Nutrition {
         return result;
     }
 
-    /** Сборът и какво означава той, с думи. */
+    /** Разделя промяната между стойностите според точките им, така че сборът да е точно оценката. */
+    private void share(int change, boolean plus) {
+        int all = 0;
+        for (Part part : parts) if (part.plus == plus) all += part.points;
+        int points = 0;
+        int given = 0;
+        for (Part part : parts) {
+            if (part.plus != plus || part.points == 0) continue;
+            points += part.points;
+            int until = (int) Math.round(change * (double) points / all);
+            part.change = until - given;
+            given = until;
+        }
+    }
+
+    private static int value(int score, boolean drink) {
+        return (int) Math.round(drink ? scale(score, new double[]{-7, 2, 6, 9, 20}, new double[]{80, 65, 45, 22, 0})
+                : scale(score, new double[]{-10, 0, 2, 10, 18, 40}, new double[]{100, 80, 65, 45, 22, 0}));
+    }
+
+    /** Какво означава оценката, с думи. */
     String summary() {
         if (parts.isEmpty()) return Lang.t("За този продукт е взета готовата оценка Nutri-Score от базата.");
-        return Lang.t("Общо точки:") + " " + total + " = " + Lang.t("оценка") + " " + value + " " + Lang.t("от 100.") + " "
-                + Lang.t("Колкото по-малко точки, толкова по-висока оценка.") + " "
-                + Lang.t("Калориите, захарите, наситените мазнини и солта добавят точки и свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците махат точки и я вдигат.") + " "
+        return Lang.t("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.") + " "
                 + Lang.t("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.")
-                + (proteinIgnored ? " " + Lang.t("Белтъчините не се броят, когато минусите са 11 или повече.") : "");
+                + (proteinIgnored ? " " + Lang.t("Тук белтъчините не вдигат оценката, защото минусите са много.") : "");
     }
 
     private static String grams(double value) {
