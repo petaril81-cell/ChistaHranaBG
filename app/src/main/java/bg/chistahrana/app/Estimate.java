@@ -106,6 +106,13 @@ final class Estimate {
         }
     }
 
+    private static final Pattern SMALL = Pattern.compile("^e\\d|емулгатор|лецитин|набухвател|аромат|консервант|антиоксидант|регулатор|стабилизатор|"
+            + "оцветител|овкусител|сгъстител|ванил|emulsif|lecithin|raising|flavour|flavor|preservative|antioxidant|acidity|stabili|colour|thicken");
+    private static final Pattern SALTY = Pattern.compile("месо|сирене|кашкавал|маслин|туршия|кисели краставич|риба|meat|pork|beef|cheese|olives|pickle|bacon|salami|fish|soy sauce",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern FIZZY = Pattern.compile("въглероден диоксид|carbon dioxide|carbonated",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     double sugars;
     double saturated;
     double salt;
@@ -117,6 +124,11 @@ final class Estimate {
     /** Достатъчно ли от продукта е от познати съставки. */
     boolean reliable() {
         return total >= 60 && known / total >= 0.8;
+    }
+
+    /** Етикет от снимка: стига и половината да е позната, но тогава оценката е само приблизителна. */
+    boolean usable() {
+        return total >= 60 && known / total >= 0.5;
     }
 
     private boolean add(String name, double percent) {
@@ -158,8 +170,13 @@ final class Estimate {
 
     /** От текст: посочените проценти се спазват, а останалото се разпределя по реда на изброяване. */
     static Estimate fromText(String text) {
+        return fromText(text, true);
+    }
+
+    /** whole е false за частите на подправка: там солта може да е и половината. */
+    private static Estimate fromText(String text, boolean whole) {
         Estimate estimate = new Estimate();
-        String list = text.replaceAll("(?i)(може да съдържа|may contain).*", "");
+        String list = balanced(text.replaceAll("(?i)(може да съдържа|may contain).*", ""));
         List<String> items = split(list);
         double[] percents = new double[items.size()];
         double given = 0;
@@ -171,6 +188,14 @@ final class Estimate {
             if (percents[i] >= 0) given += percents[i]; else open++;
         }
         double rest = Math.max(0, 100 - given);
+        boolean salty = SALTY.matcher(list).find();
+        // В газираните напитки почти всичко е вода.
+        if (whole && percents.length > 2 && percents[0] < 0 && FIZZY.matcher(list).find() && key(items.get(0)).matches(".*(?:вода|water)")) {
+            percents[0] = Math.min(rest, 88);
+            rest -= percents[0];
+            open--;
+        }
+        int main = -1;
         double above = 100;
         for (int i = 0; i < percents.length; i++) {
             if (percents[i] < 0) {
@@ -179,13 +204,63 @@ final class Estimate {
                 for (int j = i + 1; j < percents.length && next == 0; j++) next = Math.max(0, percents[j]);
                 double share = open == 1 ? rest : Math.max(rest / 2, next);
                 percents[i] = Math.min(Math.min(share, above), rest);
+                double most = whole ? most(key(items.get(i).split("\\(")[0]), salty) : 100;
+                percents[i] = Math.min(percents[i], most);
+                if (main < 0 && most == 100) main = i;
                 rest -= percents[i];
                 open--;
             }
             above = percents[i];
-            estimate.add(key(items.get(i)), percents[i]);
         }
+        // Неразпределеното е от основната съставка.
+        if (main >= 0 && rest > 0) percents[main] += rest;
+        for (int i = 0; i < percents.length; i++) estimate.addText(items.get(i), percents[i]);
         return estimate;
+    }
+
+    /** Добавки, сол и подправки се слагат в малки количества, дори когато са малко след основните съставки. */
+    private static double most(String name, boolean salty) {
+        if (SMALL.matcher(name).find()) return 1;
+        if (name.matches("(?:[\\p{L}]+-)?(?:сол|salt)")) return salty ? 2.8 : 1.2;
+        return name.matches("(?:подправк|spice|seasoning).*") ? 6 : 100;
+    }
+
+    /** Съставна съставка, напр. „крем (захар, палмово масло)“, се разделя на частите си. */
+    private void addText(String item, double percent) {
+        int start = item.indexOf('(');
+        int end = item.lastIndexOf(')');
+        if (start > 0 && end > start && item.substring(start, end).indexOf(',') < 0) {
+            // „растителна мазнина (палмова)“: видът е в скобите.
+            add(key(item.replace('(', ' ').replace(')', ' ')), percent);
+            return;
+        }
+        if (start > 0 && end > start && item.substring(start, end).indexOf(',') > 0) {
+            Estimate parts = fromText(item.substring(start + 1, end), !key(item.substring(0, start)).matches("(?:подправк|spice|seasoning).*"));
+            if (parts.total > 0 && parts.known / parts.total >= 0.5) {
+                double share = percent / Math.max(100, parts.total);
+                sugars += parts.sugars * share;
+                saturated += parts.saturated * share;
+                salt += parts.salt * share;
+                known += percent * parts.known / parts.total;
+                total += percent;
+                return;
+            }
+        }
+        add(key(item), percent);
+    }
+
+    /** Маха скобите без двойка: една неразчетена скоба иначе би сляла целия списък в една съставка. */
+    private static String balanced(String text) {
+        char[] chars = text.replace('[', '(').replace(']', ')').replace('{', '(').replace('}', ')').toCharArray();
+        List<Integer> open = new ArrayList<>();
+        for (int i = 0; i < chars.length; i++) {
+            if (chars[i] == '(') open.add(i);
+            if (chars[i] != ')') continue;
+            if (open.isEmpty()) chars[i] = ' ';
+            else open.remove(open.size() - 1);
+        }
+        for (int i : open) chars[i] = ' ';
+        return new String(chars);
     }
 
     private static List<String> split(String text) {

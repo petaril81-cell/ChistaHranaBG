@@ -76,6 +76,8 @@ final class Label {
             for (String block : letters(recognized.blocks).split("\\n\\n")) if (block.length() > best.length()) best = block;
             language = best.matches("(?s).*\\p{IsCyrillic}.*") ? "bg" : "en";
         }
+        // Надпис от съседната колона, който не е край на списъка.
+        best = Pattern.compile("произведено\\s+в\\s+българия", FLAGS).matcher(best).replaceAll(" ");
         Matcher end = END.matcher(best);
         boolean complete = end.find(Math.min(10, best.length()));
         if (complete) best = best.substring(0, end.start());
@@ -84,6 +86,8 @@ final class Label {
             lines++;
             if (line.indexOf(Ocr.UNCLEAR) >= 0) unclear++;
         }
+        // Букви, които ги няма в българския.
+        if (language.equals("bg")) best = best.replace('ы', 'ъ').replace('э', 'е');
         best = best.replace(String.valueOf(Ocr.UNCLEAR), "").replaceAll("(?<=\\p{L})-\\s*\\n\\s*(?=\\p{Ll})", "").replaceAll("\\s+", " ").trim();
         if (!complete && (best.endsWith(",") || best.endsWith("-") || best.endsWith(":")
                 || count(best, '(') > count(best, ')'))) unclear++;
@@ -137,7 +141,8 @@ final class Label {
                     break;
                 }
                 int distance = Math.abs(known.length() - value.length()) >= least || known.length() < 6 ? least : distance(known, value);
-                if (distance < least) {
+                // Различен само край е друга форма на думата, а не грешка.
+                if (distance < least && !value.startsWith(known.substring(0, known.length() - 2))) {
                     least = distance;
                     closest = known;
                 }

@@ -84,6 +84,7 @@ final class Lang {
         ENGLISH.put("Не разпознах достатъчно съставки", "Not enough ingredients recognised");
         ENGLISH.put("Грешка при четенето", "Reading error");
         ENGLISH.put("Прочетох:", "I read:");
+        ENGLISH.put("Прочетено от снимка, но някои съставки не са разпознати. Оценката е само приблизителна, сравни с опаковката.", "Read from a photo, but some ingredients were not recognised. The score is only approximate, compare it with the pack.");
         ENGLISH.put("Снимай пак", "Take another photo");
     }
 }

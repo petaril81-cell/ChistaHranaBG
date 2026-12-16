@@ -319,7 +319,7 @@ public class MainActivity extends Activity {
                 if (label.clear()) {
                     title = "Не разпознах достатъчно съставки";
                     JSONObject read = fromLabel(label);
-                    if (estimate(read).reliable()) {
+                    if (estimate(read).usable()) {
                         title = "";
                         getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(code, read.toString()).apply();
                     }
@@ -372,7 +372,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "PureFood/3.2 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/3.3 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -410,10 +410,12 @@ public class MainActivity extends Activity {
             return;
         }
         boolean understood = measured;
+        boolean rough = false;
         if (!measured) {
             // Липсващите захар, мазнини и сол се пресмятат от съставките.
             Estimate estimate = estimate(p);
-            understood = estimate.reliable();
+            understood = estimate.reliable() || p.optBoolean("from_photo") && estimate.usable();
+            rough = understood && !estimate.reliable();
             if (understood) {
                 if (Double.isNaN(sugars)) sugars = estimate.sugars;
                 if (Double.isNaN(saturated)) saturated = estimate.saturated;
@@ -434,7 +436,8 @@ public class MainActivity extends Activity {
         showIngredients(id, p);
         if (p.optBoolean("from_photo")) {
             LinearLayout card = card(Color.WHITE);
-            card.addView(text(Lang.t(p.optInt("unclear") > 0 ? "Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати вредни съставки, сравни с опаковката."
+            card.addView(text(Lang.t(rough ? "Прочетено от снимка, но някои съставки не са разпознати. Оценката е само приблизителна, сравни с опаковката."
+                    : p.optInt("unclear") > 0 ? "Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати вредни съставки, сравни с опаковката."
                     : "Прочетено от снимка. Ако нещо не съвпада с опаковката, снимай пак."), 14, MUTED, false));
             Button again = button(Lang.t("Снимай пак"), Color.rgb(226, 240, 231), GREEN, 15);
             again.setOnClickListener(v -> takePhoto());
