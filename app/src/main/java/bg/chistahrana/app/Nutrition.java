@@ -43,6 +43,7 @@ final class Nutrition {
     }
 
     final int value;
+    private boolean drink;
     /** Оценката преди минусите и плюсовете; смислена е само ако има parts. */
     int start;
     /** Празно, ако оценката идва от готовата буква в базата. */
@@ -106,6 +107,7 @@ final class Nutrition {
         if (!Double.isNaN(fibre)) result.parts.add(new Part("Фибри", grams(fibre), fibrePoints, true));
         if (fruitPoints > 0) result.parts.add(new Part("Плодове и зеленчуци", Math.round(fruit) + "%", fruitPoints, true));
         int lowest = water ? 100 : value(negative, drink);
+        result.drink = drink;
         result.start = water ? 100 : value(0, drink);
         result.share(lowest - result.start, false);
         result.share(result.value - lowest, true);
@@ -145,7 +147,10 @@ final class Nutrition {
         if (parts.isEmpty()) return Lang.t("За този продукт е взета готовата оценка Nutri-Score от базата.");
         return Lang.t("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.") + " "
                 + Lang.t("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.")
-                + (proteinIgnored ? " " + Lang.t("Тук белтъчините не вдигат оценката, защото минусите са много.") : "");
+                + "\n\n" + Lang.t(start == 100 ? "Водата получава 100."
+                : drink ? "Защо започва от 68: толкова получава напитка без нито един минус. Нагоре я вдигат белтъчините, фибрите и плодовете. Само водата получава 100."
+                : "Защо започва от 80, а не от 100: толкова получава храна без нито един минус. До 100 я вдигат белтъчините, фибрите, плодовете и зеленчуците.")
+                + (proteinIgnored ? "\n\n" + Lang.t("Защо белтъчините са 0: при толкова много минуси формулата Nutri-Score не ги признава.") : "");
     }
 
     private static String grams(double value) {

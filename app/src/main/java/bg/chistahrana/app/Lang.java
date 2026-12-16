@@ -106,7 +106,7 @@ final class Lang {
         ENGLISH.put("Най-много 49 от 100, защото има съставка с висок риск", "At most 49 out of 100, because of a high-risk ingredient");
         ENGLISH.put("Добавки (Е-номера)", "Additives (E-numbers)");
         ENGLISH.put("няма я в нашия списък", "not in our list");
-        ENGLISH.put("Червено: рискова. Оранжево: съмнителна или в големи количества. Зелено: без известен проблем при обичайна употреба.", "Red: risky. Orange: questionable or only in large amounts. Green: no known problem in normal use.");
+        ENGLISH.put("Червено: рискова. Жълто: съмнителна или в големи количества. Синьо: без известен проблем при обичайна употреба.", "Red: risky. Yellow: questionable or only in large amounts. Blue: no known problem in normal use.");
         ENGLISH.put("Полезност", "Nutritional quality");
         ENGLISH.put("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна.", "No data on calories, protein and the other values. Photograph the nutrition table to calculate it.");
         ENGLISH.put("Чета таблицата…", "Reading the table…");
@@ -137,6 +137,11 @@ final class Lang {
         ENGLISH.put("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.",
                 "Calories, sugars, saturated fat and salt lower the score. Protein, fibre, fruit and vegetables raise it.");
         ENGLISH.put("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.", "100 is best, 0 is worst: 65 and up is good, 45 to 64 is average, below 45 is poor.");
-        ENGLISH.put("Тук белтъчините не вдигат оценката, защото минусите са много.", "Protein does not raise the score here, because there are too many minuses.");
+        ENGLISH.put("Водата получава 100.", "Water gets 100.");
+        ENGLISH.put("Защо започва от 68: толкова получава напитка без нито един минус. Нагоре я вдигат белтъчините, фибрите и плодовете. Само водата получава 100.",
+                "Why it starts at 68: that is what a drink with no minuses gets. Protein, fibre and fruit raise it. Only water gets 100.");
+        ENGLISH.put("Защо започва от 80, а не от 100: толкова получава храна без нито един минус. До 100 я вдигат белтъчините, фибрите, плодовете и зеленчуците.",
+                "Why it starts at 80 and not 100: that is what a food with no minuses gets. Protein, fibre, fruit and vegetables raise it up to 100.");
+        ENGLISH.put("Защо белтъчините са 0: при толкова много минуси формулата Nutri-Score не ги признава.", "Why protein is 0: with this many minuses the Nutri-Score formula does not count it.");
     }
 }

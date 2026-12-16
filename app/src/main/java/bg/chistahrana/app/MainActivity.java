@@ -62,6 +62,9 @@ import java.util.concurrent.TimeoutException;
 public class MainActivity extends Activity {
     private static final int GREEN = Color.rgb(31, 122, 77);
     private static final int AMBER = Color.rgb(201, 130, 0);
+    private static final int YELLOW = Color.rgb(245, 197, 0);
+    private static final int BLUE = Color.rgb(25, 103, 210);
+    private static final int PALE_GREEN = Color.rgb(183, 228, 199);
     private static final int RED = Color.rgb(200, 50, 40);
     private static final int TEXT = Color.rgb(28, 45, 38);
     private static final int MUTED = Color.rgb(96, 110, 103);
@@ -487,7 +490,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.2 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.3 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -626,7 +629,8 @@ public class MainActivity extends Activity {
         card.addView(heading);
         TextView number = text(String.valueOf(score.value), 60, Color.WHITE, true);
         number.setGravity(Gravity.CENTER);
-        number.setBackground(round(color, 70));
+        // Двете оценки имат постоянен цвят, за да се различават; изводът се вижда от думите под числото.
+        number.setBackground(round(RED, 70));
         card.addView(number, new LinearLayout.LayoutParams(dp(140), dp(140)));
         TextView words = text(Lang.t(good ? "Добър избор" : score.value >= 50 ? "Консумирай умерено" : "По-добре избягвай"), 22, color, true);
         words.setGravity(Gravity.CENTER);
@@ -643,7 +647,7 @@ public class MainActivity extends Activity {
         for (Score.Item item : score.harmful) detail(details, item.name, "−" + item.points, RED);
         for (Score.Item item : score.other) detail(details, item.name + (item.reason.isEmpty() ? "" : ": " + item.reason), "−" + item.points, RED);
         if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-много"), "49", RED);
-        detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), color);
+        detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), RED);
         for (String line : new String[]{"100 е най-добре, 0 е най-зле. Под 50: по-добре избягвай. От 50 нагоре: консумирай умерено. "
                 + "Добър избор е от 75 нагоре, ако няма вредни съставки и нищо не отнема 10 или повече точки.",
                 "Колко се отнема: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 25, нитрати 15, много наситени мазнини 15, "
@@ -688,7 +692,7 @@ public class MainActivity extends Activity {
         LinearLayout card = card(Color.WHITE);
         card.addView(text(Lang.t("Добавки (Е-номера)"), 18, TEXT, true));
         for (Additives.Entry entry : additives) {
-            int color = entry.level == 'r' ? RED : entry.level == 'y' ? AMBER : entry.level == 'g' ? GREEN : MUTED;
+            int color = entry.level == 'r' ? RED : entry.level == 'y' ? YELLOW : entry.level == 'g' ? BLUE : MUTED;
             LinearLayout row = new LinearLayout(this);
             row.setPadding(0, dp(8), 0, 0);
             TextView dot = text("●", 18, color, true);
@@ -698,7 +702,7 @@ public class MainActivity extends Activity {
             row.addView(text(entry.code + " " + name, 16, entry.level == 'r' ? RED : TEXT, entry.level == 'r'), new LinearLayout.LayoutParams(0, -2, 1));
             card.addView(row);
         }
-        TextView legend = text(Lang.t("Червено: рискова. Оранжево: съмнителна или в големи количества. Зелено: без известен проблем при обичайна употреба."), 13, MUTED, false);
+        TextView legend = text(Lang.t("Червено: рискова. Жълто: съмнителна или в големи количества. Синьо: без известен проблем при обичайна употреба."), 13, MUTED, false);
         legend.setPadding(0, dp(12), 0, 0);
         card.addView(legend);
     }
@@ -714,13 +718,12 @@ public class MainActivity extends Activity {
             secondary(card, "Снимай таблицата", this::takeTable);
             return;
         }
-        int color = nutrition.value >= 65 ? GREEN : nutrition.value >= 45 ? AMBER : RED;
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(text(Lang.t("Полезност"), 18, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView number = text(String.valueOf(nutrition.value), 24, Color.WHITE, true);
+        TextView number = text(String.valueOf(nutrition.value), 24, TEXT, true);
         number.setGravity(Gravity.CENTER);
-        number.setBackground(round(color, 28));
+        number.setBackground(round(PALE_GREEN, 28));
         row.addView(number, new LinearLayout.LayoutParams(dp(56), dp(56)));
         card.addView(row);
         if (!nutrition.good.isEmpty()) card.addView(text(Lang.t("Плюс:") + " " + TextUtils.join(", ", nutrition.good), 15, GREEN, true));
@@ -735,7 +738,7 @@ public class MainActivity extends Activity {
             String change = part.change == 0 ? "0" : (part.change > 0 ? "+" : "−") + Math.abs(part.change);
             detail(details, part.name + (part.amount.isEmpty() ? "" : ": " + part.amount), change, shade);
         }
-        if (!nutrition.parts.isEmpty()) detail(details, Lang.t("Крайна оценка"), String.valueOf(nutrition.value), color);
+        if (!nutrition.parts.isEmpty()) detail(details, Lang.t("Крайна оценка"), String.valueOf(nutrition.value), GREEN);
         TextView summary = text(nutrition.summary(), 14, TEXT, false);
         summary.setPadding(0, dp(12), 0, 0);
         details.addView(summary);
