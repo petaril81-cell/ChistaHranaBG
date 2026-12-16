@@ -8,15 +8,16 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Хранителни качества по публичния алгоритъм Nutri-Score 2023 за 100 г или 100 мл, превърнати в скала 0–100.
- * Превръщането в 0–100 е на приложението. Изчислява се само от истински стойности, не от приблизителни.
+ * Собствена оценка на хранителните качества за 100 г или 100 мл в скала 0–100. Стъпва на публичния алгоритъм Nutri-Score 2023
+ * с разлики: при много минуси белтъчините се броят до 2 точки вместо никак, фибрите имат още две стъпала (8,5 и 10 г),
+ * има бонус за био, а превръщането в 0–100 е на приложението. Изчислява се само от истински стойности, не от приблизителни.
  */
 final class Nutrition {
     private static final int ORGANIC = 10;
     private static final double[] ENERGY = {335, 670, 1005, 1340, 1675, 2010, 2345, 2680, 3015, 3350};
     private static final double[] SUGARS = {3.4, 6.8, 10, 14, 17, 20, 24, 27, 31, 34, 37, 41, 44, 48, 51};
     private static final double[] PROTEINS = {2.4, 4.8, 7.2, 9.6, 12, 14, 17};
-    private static final double[] FIBRE = {3.0, 4.1, 5.2, 6.3, 7.4};
+    private static final double[] FIBRE = {3.0, 4.1, 5.2, 6.3, 7.4, 8.5, 10};
     private static final double[] DRINK_ENERGY = {30, 90, 150, 210, 240, 270, 300, 330, 360, 390};
     private static final double[] DRINK_SUGARS = {0.5, 2, 3.5, 5, 6, 7, 8, 9, 10, 11};
     private static final double[] DRINK_PROTEINS = {1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0};
@@ -51,7 +52,7 @@ final class Nutrition {
     int start;
     /** Празно, ако оценката идва от готовата буква в базата. */
     final List<Part> parts = new ArrayList<>();
-    /** Белтъчините не помагат на оценката, защото минусите са твърде много. */
+    /** Белтъчините помагат само донякъде, защото минусите са твърде много. */
     boolean proteinIgnored;
     private boolean organic;
     final List<String> good = new ArrayList<>();
@@ -114,17 +115,19 @@ final class Nutrition {
         if (drink && sweetener) negative += 4;
         boolean cheese = tags.contains("en:cheeses") || CHEESE.matcher(name).find();
         boolean countProtein = drink || negative < 11 || cheese;
-        int score = negative - fibrePoints - fruitPoints - (countProtein ? proteinPoints : 0);
+        int allProtein = proteinPoints;
+        if (!countProtein) proteinPoints = Math.min(2, proteinPoints);
+        int score = negative - fibrePoints - fruitPoints - proteinPoints;
         // Границите са тези между буквите A–E; водата е единствената напитка с най-висока оценка.
         boolean water = drink && energy <= 4 && score <= 0;
         Nutrition result = new Nutrition(water ? 100 : value(score, drink), Double.isNaN(fibre));
-        result.proteinIgnored = !countProtein && proteinPoints > 0;
+        result.proteinIgnored = proteinPoints < allProtein;
         result.parts.add(new Part("Калории", Math.round(energy / 4.184) + " kcal", energyPoints, false));
         result.parts.add(new Part("Захари", grams(sugars), sugarPoints, false));
         result.parts.add(new Part("Наситени мазнини", grams(saturated), fatPoints, false));
         result.parts.add(new Part("Сол", grams(salt), saltPoints, false));
         if (drink && sweetener) result.parts.add(new Part("Подсладители", "", 4, false));
-        result.parts.add(new Part("Белтъчини", grams(proteins), countProtein ? proteinPoints : 0, true));
+        result.parts.add(new Part("Белтъчини", grams(proteins), proteinPoints, true));
         if (!Double.isNaN(fibre)) result.parts.add(new Part("Фибри", grams(fibre), fibrePoints, true));
         if (fruitPoints > 0) result.parts.add(new Part("Плодове и зеленчуци", Math.round(fruit) + "%", fruitPoints, true));
         int lowest = water ? 100 : value(negative, drink);
@@ -172,7 +175,7 @@ final class Nutrition {
                 + "\n\n" + Lang.t(start == 100 ? "Водата получава 100."
                 : drink ? "Защо започва от 68: толкова получава напитка без нито един минус. Нагоре я вдигат белтъчините, фибрите и плодовете. Само водата получава 100."
                 : "Защо започва от 80, а не от 100: толкова получава храна без нито един минус. До 100 я вдигат белтъчините, фибрите, плодовете и зеленчуците.")
-                + (proteinIgnored ? "\n\n" + Lang.t("Защо белтъчините са 0: при толкова много минуси формулата не ги признава.") : "") + bonus;
+                + (proteinIgnored ? "\n\n" + Lang.t("Защо белтъчините вдигат малко: при толкова много минуси те помагат само донякъде.") : "") + bonus;
     }
 
     private static String grams(double value) {

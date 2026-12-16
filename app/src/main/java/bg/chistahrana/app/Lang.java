@@ -159,8 +159,8 @@ final class Lang {
         ENGLISH.put("Източници", "Sources");
         ENGLISH.put("Данните за продуктите са от Open Food Facts, по лиценза Open Database License, а снимките им по CC BY-SA. Допълват се от USDA FoodData Central.",
                 "Product data comes from Open Food Facts under the Open Database License, and their photos under CC BY-SA. USDA FoodData Central fills some gaps.");
-        ENGLISH.put("Полезността се смята по публичен европейски алгоритъм от 2023 г. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.",
-                "Nutritional quality uses a public European algorithm from 2023. This app is not affiliated with or endorsed by its authors. The points for harmful ingredients are this app's own choice, informed by EFSA, IARC and WHO opinions.");
+        ENGLISH.put("Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с леки промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.",
+                "Nutritional quality uses our own formula, based on a public European algorithm from 2023 with small changes. This app is not affiliated with or endorsed by its authors. The points for harmful ingredients are this app's own choice, informed by EFSA, IARC and WHO opinions.");
         ENGLISH.put("Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.", "Text is read with PP-OCRv5 and ONNX Runtime, barcodes with ZXing.");
         ENGLISH.put("Не е медицински съвет", "Not medical advice");
         ENGLISH.put("Оценките са ориентировъчни и може да съдържат грешки. Приложението не поставя диагнози и не замества лекар или диетолог. При алергия, заболяване или бременност винаги чети етикета и питай лекар.",
@@ -171,6 +171,6 @@ final class Lang {
                 "Why it starts at 68: that is what a drink with no minuses gets. Protein, fibre and fruit raise it. Only water gets 100.");
         ENGLISH.put("Защо започва от 80, а не от 100: толкова получава храна без нито един минус. До 100 я вдигат белтъчините, фибрите, плодовете и зеленчуците.",
                 "Why it starts at 80 and not 100: that is what a food with no minuses gets. Protein, fibre, fruit and vegetables raise it up to 100.");
-        ENGLISH.put("Защо белтъчините са 0: при толкова много минуси формулата не ги признава.", "Why protein is 0: with this many minuses the formula does not count it.");
+        ENGLISH.put("Защо белтъчините вдигат малко: при толкова много минуси те помагат само донякъде.", "Why protein helps only a little: with this many minuses it counts only in part.");
     }
 }

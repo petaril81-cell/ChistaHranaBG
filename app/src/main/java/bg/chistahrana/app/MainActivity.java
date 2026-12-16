@@ -515,7 +515,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.9 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/5.0 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -634,7 +634,7 @@ public class MainActivity extends Activity {
         paragraph(sources, "Данните за продуктите са от Open Food Facts, по лиценза Open Database License, а снимките им по CC BY-SA. Допълват се от USDA FoodData Central.");
         sources.addView(link("Open Food Facts", "https://world.openfoodfacts.org/terms-of-use"));
         sources.addView(link("USDA FoodData Central", "https://fdc.nal.usda.gov"));
-        paragraph(sources, "Полезността се смята по публичен европейски алгоритъм от 2023 г. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.");
+        paragraph(sources, "Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с леки промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.");
         paragraph(sources, "Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.");
         LinearLayout health = card(Color.WHITE);
         health.addView(text(Lang.t("Не е медицински съвет"), 19, TEXT, true));
