@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 
 /**
  * Разчита текст от снимка с моделите PP-OCRv5 (Apache 2.0): първият намира редовете, вторият ги чете.
@@ -15,10 +17,12 @@ final class Ocr {
         float[] run(float[] input, long[] inputShape, long[] shape) throws Exception;
     }
 
-    private static final int DETECT_SIDE = 1600;
-    private static final int CLOSE_SIDE = 2048;
+    /** Първо се намира къде има текст на умалена снимка, после само там се търси в подходящ размер. */
+    private static final int FIRST_SIDE = 1152;
+    private static final double CLOSE_HEIGHT = 30;
+    private static final double CLOSE_PIXELS = 2200000;
     private static final int LINE_HEIGHT = 48;
-    private static final int MAX_LINE_WIDTH = 2400;
+    private static final int MAX_LINE_WIDTH = 4800;
 
     /** Ред от текст: център, посока на писане и размери в пиксели от снимката. */
     private static final class Line {
@@ -61,6 +65,7 @@ final class Ocr {
     private final Model latin;
     private final String[] cyrillicLetters;
     private final String[] latinLetters;
+    private ExecutorService threads;
     private int[] pixels;
     private int width;
     private int height;
@@ -73,6 +78,15 @@ final class Ocr {
         this.latinLetters = latinLetters;
     }
 
+    /** Казва кога прочетеното дотук съдържа целия списък със съставки, за да не се чете останалото. */
+    interface Guide {
+        /** Има ли в текста заглавие „Съставки“ на някой език. */
+        boolean started(String text);
+
+        /** Прочетен ли е списъкът докрай. */
+        boolean finished(String text);
+    }
+
     /** Знак пред ред, който е разчетен несигурно. */
     static final char UNCLEAR = '\uFFFD';
 
@@ -83,40 +97,159 @@ final class Ocr {
         String rows = "";
     }
 
-    Result read(int[] pixels, int width, int height) throws Exception {
+    Result read(int[] pixels, int width, int height, Guide guide, ExecutorService threads) throws Exception {
         this.pixels = pixels;
         this.width = width;
         this.height = height;
-        Result result = new Result();
-        List<Line> lines = attempt(false);
-        if (weak(lines)) {
-            // При сянка, отблясък или слаб контраст се опитва още веднъж с изравнена светлина.
-            List<Line> second = attempt(true);
-            if (amount(second) > amount(lines) * 1.02) lines = second;
+        this.threads = threads;
+        try {
+            List<Line> first = detect(0, 0, width, height, Math.min(1, FIRST_SIDE / (double) Math.max(width, height)), false);
+            List<Line> text = textOnly(first);
+            if (text.isEmpty()) text = textOnly(detect(0, 0, width, height, Math.min(1, FIRST_SIDE / (double) Math.max(width, height)), true));
+            if (text.isEmpty()) return new Result();
+            Attempt best = attempt(text, guide, false);
+            if (!best.found || best.weak()) {
+                // При сянка, отблясък или слаб контраст се опитва още веднъж с изравнена светлина.
+                Attempt second = attempt(text, guide, true);
+                if (second.found && !best.found || second.found == best.found && second.amount() > best.amount() * 1.02) best = second;
+            }
+            return best.result;
+        } finally {
+            this.pixels = null;
         }
-        if (lines.isEmpty()) return result;
-        for (Line line : lines) if (line.confidence < 0.75) line.text = UNCLEAR + line.text;
-        result.blocks = join(lines, false);
-        result.rows = join(lines, true);
-        this.pixels = null;
-        return result;
     }
 
-    private List<Line> attempt(boolean evenLight) throws Exception {
-        List<Line> lines = closer(detect(0, 0, width, height, DETECT_SIDE, evenLight), evenLight);
-        if (lines.isEmpty()) return lines;
-        align(lines);
-        for (Line line : lines) {
-            recognize(line, false);
-            if (line.confidence >= 0.93) continue;
-            String text = line.text;
-            double confidence = line.confidence;
-            recognize(line, true);
-            if (line.confidence > confidence) continue;
-            line.text = text;
-            line.confidence = confidence;
+    private static final class Attempt {
+        final Result result = new Result();
+        /** Редовете от карето със съставките или всички прочетени, ако няма такова. */
+        List<Line> lines = new ArrayList<>();
+        boolean found;
+
+        double amount() {
+            return Ocr.amount(lines);
         }
-        return lines;
+
+        boolean weak() {
+            double all = 0;
+            for (Line line : lines) all += Math.max(line.text.length(), line.width / line.height);
+            return lines.isEmpty() || amount() < 0.6 * all;
+        }
+    }
+
+    private Attempt attempt(List<Line> rough, Guide guide, boolean evenLight) throws Exception {
+        Attempt attempt = new Attempt();
+        List<Line> lines = closer(rough, evenLight);
+        align(lines);
+        int[] block = blocks(lines);
+        List<List<List<Line>>> all = new ArrayList<>();
+        final List<Double> sizes = new ArrayList<>();
+        for (int b = 0; b < block.length; b++) {
+            List<Line> own = new ArrayList<>();
+            double size = 0;
+            for (int i = 0; i < block.length; i++) {
+                if (block[i] != b) continue;
+                own.add(lines.get(i));
+                size += lines.get(i).width / lines.get(i).height;
+            }
+            if (size < 4) continue;
+            int place = 0;
+            while (place < sizes.size() && sizes.get(place) >= size) place++;
+            sizes.add(place, size);
+            all.add(place, rows(own));
+        }
+        List<Line> seen = new ArrayList<>();
+        StringBuilder blocks = new StringBuilder();
+        boolean finished = false;
+        for (List<List<Line>> rows : all) {
+            StringBuilder text = new StringBuilder();
+            List<Line> own = new ArrayList<>();
+            for (int at = 0; at < rows.size() && !finished; ) {
+                // Редовете се четат на малки групи, за да се спре веднага след края на списъка.
+                List<Line> group = new ArrayList<>();
+                int end = at;
+                while (end < rows.size() && group.size() < 4) group.addAll(rows.get(end++));
+                recognizeAll(group);
+                for (; at < end; at++) {
+                    if (text.length() > 0) text.append('\n');
+                    text.append(rowText(rows.get(at)));
+                }
+                own.addAll(group);
+                finished = guide.finished(text.toString());
+            }
+            seen.addAll(own);
+            if (blocks.length() > 0) blocks.append("\n\n");
+            blocks.append(text);
+            if (!attempt.found && guide.started(text.toString())) {
+                attempt.found = true;
+                attempt.lines = own;
+            }
+            if (finished) {
+                attempt.lines = own;
+                break;
+            }
+            if (seen.size() > 90) break;
+        }
+        if (finished) {
+            // Таблицата с хранителните стойности е от къси редове; чете се, само ако е малка.
+            List<Line> rest = new ArrayList<>();
+            for (Line line : lines) if (!seen.contains(line) && line.width < 14 * line.height && line.width > 1.5 * line.height) rest.add(line);
+            if (rest.size() <= 24) {
+                recognizeAll(rest);
+                seen.addAll(rest);
+            }
+        }
+        if (!attempt.found) attempt.lines = seen;
+        attempt.result.blocks = blocks.toString();
+        StringBuilder table = new StringBuilder();
+        for (List<Line> row : rows(seen)) table.append(rowText(row)).append('\n');
+        attempt.result.rows = table.toString();
+        return attempt;
+    }
+
+    private void recognizeAll(List<Line> lines) throws Exception {
+        List<Future<?>> tasks = new ArrayList<>();
+        for (Line line : lines) {
+            tasks.add(threads.submit(() -> {
+                recognize(line, false, 0);
+                if (line.confidence >= 0.9) return null;
+                String text = line.text;
+                double confidence = line.confidence;
+                recognize(line, true, 0);
+                if (line.confidence <= confidence) {
+                    line.text = text;
+                    line.confidence = confidence;
+                }
+                return null;
+            }));
+        }
+        for (Future<?> task : tasks) task.get();
+    }
+
+    /** Оставя каретата с истински редове: шарка на плат или маса дава само дребни петна. */
+    private static List<Line> textOnly(List<Line> lines) {
+        for (Line line : lines) {
+            line.left = line.x - (Math.abs(line.ux) * line.width + Math.abs(line.uy) * line.height) / 2;
+            line.top = line.y - (Math.abs(line.uy) * line.width + Math.abs(line.ux) * line.height) / 2;
+        }
+        List<Line> text = new ArrayList<>();
+        double most = 0;
+        for (Line line : lines) most = Math.max(most, line.width / line.height);
+        // Всичко, което е близо до дълъг ред, се пази.
+        List<Line> longLines = new ArrayList<>();
+        for (Line line : lines) if (line.width / line.height >= Math.min(5, most * 0.6)) longLines.add(line);
+        for (Line line : lines) {
+            for (Line other : longLines) {
+                double reach = other.height * 4;
+                double dx = line.x - other.x;
+                double dy = line.y - other.y;
+                boolean close = Math.abs(dx * other.ux + dy * other.uy) < other.width / 2 + reach
+                        && Math.abs(-dx * other.uy + dy * other.ux) < other.height / 2 + reach;
+                if (!close || line.height > 2.5 * other.height || other.height > 2.5 * line.height) continue;
+                text.add(line);
+                break;
+            }
+        }
+        return text;
     }
 
     /** Колко текст е разчетен сигурно. */
@@ -126,17 +259,10 @@ final class Ocr {
         return sum;
     }
 
-    private static boolean weak(List<Line> lines) {
-        double all = 0;
-        for (Line line : lines) all += Math.max(line.text.length(), line.width / line.height);
-        return lines.isEmpty() || amount(lines) < 0.9 * all;
-    }
-
     // ---------- Намиране на редовете ----------
 
-    /** При дребен текст търси още веднъж само в частта с текст, в по-голям размер. */
+    /** Търси още веднъж само в частта с текст, в размер, при който редовете са най-четливи за модела. */
     private List<Line> closer(List<Line> lines, boolean evenLight) throws Exception {
-        if (lines.isEmpty()) return lines;
         double[] heights = new double[lines.size()];
         double x0 = width;
         double y0 = height;
@@ -153,33 +279,23 @@ final class Ocr {
             y1 = Math.max(y1, line.y + halfY);
         }
         Arrays.sort(heights);
-        double before = Math.min(1, DETECT_SIDE / (double) Math.max(width, height));
+        double before = Math.min(1, FIRST_SIDE / (double) Math.max(width, height));
         int left = (int) Math.max(0, x0);
         int top = (int) Math.max(0, y0);
         int w = (int) Math.min(width, x1) - left;
         int h = (int) Math.min(height, y1) - top;
-        double after = Math.min(1, CLOSE_SIDE / (double) Math.max(w, h));
-        if (heights[heights.length / 2] * before > 32 || after < before * 1.15) return lines;
-        List<Line> found = detect(left, top, w, h, CLOSE_SIDE, evenLight);
+        double after = Math.min(Math.min(1.6, CLOSE_HEIGHT / heights[heights.length / 3]), Math.sqrt(CLOSE_PIXELS / ((double) w * h)));
+        if (!evenLight && after < before * 1.15) return lines;
+        List<Line> found = detect(left, top, w, h, Math.max(after, before), evenLight);
         return found.isEmpty() ? lines : found;
     }
 
-    private List<Line> detect(int left, int top, int areaWidth, int areaHeight, int side, boolean evenLight) throws Exception {
-        double scale = Math.min(1, side / (double) Math.max(areaWidth, areaHeight));
+    private List<Line> detect(int left, int top, int areaWidth, int areaHeight, double scale, boolean evenLight) throws Exception {
         int w = Math.max(32, (int) Math.round(areaWidth * scale / 32) * 32);
         int h = Math.max(32, (int) Math.round(areaHeight * scale / 32) * 32);
         double stepX = areaWidth / (double) w;
         double stepY = areaHeight / (double) h;
-        float[] mean = {0.406f, 0.456f, 0.485f};
-        float[] deviation = {0.225f, 0.224f, 0.229f};
-        float[] input = new float[3 * w * h];
-        float[] color = new float[3];
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                sample(left + (x + 0.5) * stepX - 0.5, top + (y + 0.5) * stepY - 0.5, stepX, stepY, 1, 0, color);
-                for (int c = 0; c < 3; c++) input[(c * h + y) * w + x] = (color[c] / 255 - mean[c]) / deviation[c];
-            }
-        }
+        float[] input = shrink(left, top, w, h, stepX, stepY);
         if (evenLight) evenLight(input, w, h);
         float[] map = detector.run(input, new long[]{1, 3, h, w}, new long[4]);
         List<Line> lines = new ArrayList<>();
@@ -230,6 +346,39 @@ final class Ocr {
             if (line.height >= 6) lines.add(line);
         }
         return lines;
+    }
+
+    /** Бързо намаляване за търсенето на редове: средно от няколко точки за всеки цвят. */
+    private float[] shrink(int left, int top, int w, int h, double stepX, double stepY) {
+        float[] mean = {0.406f, 0.456f, 0.485f};
+        float[] deviation = {0.225f, 0.224f, 0.229f};
+        float[] input = new float[3 * w * h];
+        int nx = Math.max(2, Math.min(3, (int) Math.round(stepX)));
+        int ny = Math.max(2, Math.min(3, (int) Math.round(stepY)));
+        int[] columns = new int[w * nx];
+        for (int i = 0; i < columns.length; i++) columns[i] = Math.min(width - 1, left + (int) ((i + 0.5) * stepX / nx));
+        float part = 1f / (255 * nx * ny);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int blue = 0;
+                int green = 0;
+                int red = 0;
+                for (int j = 0; j < ny; j++) {
+                    int row = Math.min(height - 1, top + (int) ((y * ny + j + 0.5) * stepY / ny)) * width;
+                    for (int i = 0; i < nx; i++) {
+                        int pixel = pixels[row + columns[x * nx + i]];
+                        blue += pixel & 255;
+                        green += pixel >> 8 & 255;
+                        red += pixel >> 16 & 255;
+                    }
+                }
+                int at = y * w + x;
+                input[at] = (blue * part - mean[0]) / deviation[0];
+                input[w * h + at] = (green * part - mean[1]) / deviation[1];
+                input[2 * w * h + at] = (red * part - mean[2]) / deviation[2];
+            }
+        }
+        return input;
     }
 
     /** Изравнява светлината и контраста спрямо околността на всяка точка. */
@@ -390,12 +539,13 @@ final class Ocr {
         Collections.sort(longest, (a, b) -> Double.compare(b.width / b.height, a.width / a.height));
         double forward = 0;
         double backward = 0;
-        for (Line line : longest.subList(0, Math.min(5, longest.size()))) {
-            recognize(line, false);
+        for (Line line : longest.subList(0, Math.min(3, longest.size()))) {
+            // Средната част от реда стига, за да се види накъде е обърнат.
+            recognize(line, false, 12);
             forward += line.confidence * line.text.length();
             line.ux = -line.ux;
             line.uy = -line.uy;
-            recognize(line, false);
+            recognize(line, false, 12);
             backward += line.confidence * line.text.length();
             line.ux = -line.ux;
             line.uy = -line.uy;
@@ -416,10 +566,11 @@ final class Ocr {
 
     // ---------- Четене ----------
 
-    /** При enhance контрастът на реда се опъва, а ръбовете се изострят. */
-    private void recognize(Line line, boolean enhance) throws Exception {
-        int w = (int) Math.max(16, Math.min(MAX_LINE_WIDTH, Math.round(line.width * LINE_HEIGHT / line.height)));
-        double stepX = line.width / w;
+    /** При enhance контрастът се опъва, а ръбовете се изострят. part > 0 чете само средата: толкова височини на реда. */
+    private void recognize(Line line, boolean enhance, int part) throws Exception {
+        double length = part > 0 ? Math.min(line.width, part * line.height) : line.width;
+        int w = (int) Math.max(16, Math.min(MAX_LINE_WIDTH, Math.round(length * LINE_HEIGHT / line.height)));
+        double stepX = length / w;
         double stepY = line.height / LINE_HEIGHT;
         double[] bends = new double[w];
         for (int x = 0; x < w; x++) bends[x] = line.offset((x + 0.5 - w / 2.0) * stepX);
@@ -437,7 +588,7 @@ final class Ocr {
         if (enhance) input = enhance(input, w);
         long[] size = {1, 3, LINE_HEIGHT, w};
         decode(line, cyrillic, cyrillicLetters, input, size);
-        if (!line.text.matches("(?s).*\\p{IsCyrillic}.*")) {
+        if (line.text.length() > 5 && !line.text.matches("(?s).*\\p{IsCyrillic}.*")) {
             String text = line.text;
             double confidence = line.confidence;
             decode(line, latin, latinLetters, input, size);
@@ -555,40 +706,49 @@ final class Ocr {
 
     // ---------- Подреждане ----------
 
-    /** Събира съседните редове в карета, за да не се смесят две колони. */
-    private static String join(List<Line> lines, boolean whole) {
+    /** Събира съседните редове в карета, за да не се смесят две колони. Връща номера на карето за всеки ред. */
+    private static int[] blocks(List<Line> lines) {
         Collections.sort(lines, (a, b) -> Double.compare(a.top, b.top));
         int[] block = new int[lines.size()];
         for (int i = 0; i < block.length; i++) block[i] = i;
         for (int i = 0; i < block.length; i++) {
             for (int j = i + 1; j < block.length; j++) {
-                if (block[i] == block[j] || !whole && !near(lines.get(i), lines.get(j))) continue;
+                if (block[i] == block[j] || !near(lines.get(i), lines.get(j))) continue;
                 int from = Math.max(block[i], block[j]);
                 int to = Math.min(block[i], block[j]);
                 for (int k = 0; k < block.length; k++) if (block[k] == from) block[k] = to;
             }
         }
-        if (!whole) gather(lines, block);
-        StringBuilder text = new StringBuilder();
-        for (int b = 0; b < block.length; b++) {
-            List<Line> rest = new ArrayList<>();
-            for (int i = 0; i < block.length; i++) if (block[i] == b) rest.add(lines.get(i));
-            if (rest.isEmpty()) continue;
-            if (text.length() > 0) text.append("\n\n");
-            while (!rest.isEmpty()) {
-                Line first = rest.get(0);
-                List<Line> row = new ArrayList<>();
-                for (Line line : rest) {
-                    double middle = line.top + line.height / 2;
-                    if (line == first || Math.abs(middle - first.top - first.height / 2) < 0.4 * Math.min(line.height, first.height)) {
-                        row.add(line);
-                    }
-                }
-                rest.removeAll(row);
-                Collections.sort(row, (x, y) -> Double.compare(x.left, y.left));
-                for (int i = 0; i < row.size(); i++) text.append(i == 0 ? "" : " ").append(row.get(i).text);
-                if (!rest.isEmpty()) text.append('\n');
+        gather(lines, block);
+        return block;
+    }
+
+    /** Подрежда парчетата в редове отгоре надолу и отляво надясно. */
+    private static List<List<Line>> rows(List<Line> lines) {
+        List<Line> rest = new ArrayList<>(lines);
+        Collections.sort(rest, (a, b) -> Double.compare(a.top + a.height / 2, b.top + b.height / 2));
+        List<List<Line>> rows = new ArrayList<>();
+        while (!rest.isEmpty()) {
+            Line first = rest.get(0);
+            List<Line> row = new ArrayList<>();
+            for (Line line : rest) {
+                double middle = line.top + line.height / 2;
+                if (line == first || Math.abs(middle - first.top - first.height / 2) < 0.4 * Math.min(line.height, first.height)) row.add(line);
             }
+            rest.removeAll(row);
+            Collections.sort(row, (x, y) -> Double.compare(x.left, y.left));
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static String rowText(List<Line> row) {
+        StringBuilder text = new StringBuilder();
+        for (Line line : row) {
+            if (line.text.isEmpty()) continue;
+            if (text.length() > 0) text.append(' ');
+            if (line.confidence < 0.75) text.append(UNCLEAR);
+            text.append(line.text);
         }
         return text.toString();
     }

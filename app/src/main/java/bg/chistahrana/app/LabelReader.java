@@ -13,6 +13,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.FloatBuffer;
 import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
@@ -25,26 +27,52 @@ final class LabelReader {
 
     private LabelReader() { }
 
-    static synchronized Label read(Context context, byte[] jpeg) throws Exception {
+    private static ExecutorService threads;
+
+    /** Зарежда моделите предварително, докато потребителят снима. */
+    static void prepare(Context context) {
+        new Thread(() -> {
+            try {
+                load(context);
+            } catch (Exception | LinkageError e) {
+                // Ако не стане сега, грешката ще се покаже при самото четене.
+            }
+        }).start();
+    }
+
+    private static synchronized void load(Context context) throws Exception {
         if (ocr == null) {
+            threads = Executors.newFixedThreadPool(workers());
             AssetManager assets = context.getApplicationContext().getAssets();
             ocr = new Ocr(model(assets, "detect.onnx"), model(assets, "cyrillic.onnx"), letters(assets, "cyrillic.txt"),
                     model(assets, "latin.onnx"), letters(assets, "latin.txt"));
         }
+    }
+
+    /** Телефоните имат 2–4 бързи ядра; повече нишки само ги бавят. */
+    private static int workers() {
+        return Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
+    }
+
+    static synchronized Label read(Context context, byte[] jpeg) throws Exception {
+        load(context);
         Bitmap bitmap = load(jpeg);
         int width = bitmap.getWidth();
         int height = bitmap.getHeight();
         int[] pixels = new int[width * height];
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
         bitmap.recycle();
-        return new Label(ocr.read(pixels, width, height));
+        return new Label(ocr.read(pixels, width, height, Label.GUIDE, threads));
     }
 
     private static Ocr.Model model(AssetManager assets, String name) throws Exception {
         OrtEnvironment environment = OrtEnvironment.getEnvironment();
         OrtSession session;
         try (InputStream in = assets.open("ocr/" + name)) {
-            session = environment.createSession(bytes(in), new OrtSession.SessionOptions());
+            // Редовете се четат едновременно, по един на нишка; търсенето на редове ползва всички ядра само.
+            OrtSession.SessionOptions options = new OrtSession.SessionOptions();
+            options.setIntraOpNumThreads(name.equals("detect.onnx") ? workers() : 1);
+            session = environment.createSession(bytes(in), options);
         }
         String input = session.getInputNames().iterator().next();
         return (data, inputShape, shape) -> {

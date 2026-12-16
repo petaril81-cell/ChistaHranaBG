@@ -176,14 +176,14 @@ final class Estimate {
     /** whole е false за частите на подправка: там солта може да е и половината. */
     private static Estimate fromText(String text, boolean whole) {
         Estimate estimate = new Estimate();
-        String list = balanced(text.replaceAll("(?i)(може да съдържа|may contain).*", ""));
+        String list = balanced(text.replaceAll("(?i)(може да съдържа|may contain).*", "").replaceAll("[(\\[]\\s*(\\d{1,2}(?:[.,]\\d+)?\\s*%)\\s*[)\\]]", " $1 "));
         List<String> items = split(list);
         double[] percents = new double[items.size()];
         double given = 0;
         int open = 0;
         for (int i = 0; i < percents.length; i++) {
             // Процентът след скоба или в края се отнася за цялата съставка.
-            Matcher matcher = Pattern.compile("(\\d{1,2}(?:[.,]\\d+)?)\\s*%").matcher(items.get(i).replaceAll("\\([^)]*,[^)]*\\)", ""));
+            Matcher matcher = Pattern.compile("(\\d{1,2}(?:[.,]\\d+)?)\\s*%").matcher(outside(items.get(i)));
             percents[i] = matcher.find() ? Double.parseDouble(matcher.group(1).replace(',', '.')) : -1;
             if (percents[i] >= 0) given += percents[i]; else open++;
         }
@@ -247,6 +247,18 @@ final class Estimate {
             }
         }
         add(key(item), percent);
+    }
+
+    /** Текстът извън скобите. */
+    private static String outside(String item) {
+        StringBuilder text = new StringBuilder();
+        int depth = 0;
+        for (char c : item.toCharArray()) {
+            if (c == '(') depth++;
+            else if (c == ')') depth--;
+            else if (depth == 0) text.append(c);
+        }
+        return text.toString();
     }
 
     /** Маха скобите без двойка: една неразчетена скоба иначе би сляла целия списък в една съставка. */

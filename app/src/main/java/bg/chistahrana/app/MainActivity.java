@@ -73,6 +73,9 @@ public class MainActivity extends Activity {
     private LinearLayout results;
     private Translator translator;
     private String barcode = "";
+    /** Продуктът на екрана и неговият баркод, за да не се тегли пак след снимка. */
+    private JSONObject current;
+    private String currentCode = "";
     /** Номер на последното сканиране: закъснели отговори за предишен продукт се пренебрегват. */
     private int requestId = 0;
 
@@ -163,6 +166,12 @@ public class MainActivity extends Activity {
     private void loadProduct() {
         final int id = begin("");
         final String code = barcode;
+        // Вече сниман продукт се показва веднага, без интернет.
+        JSONObject ready = saved(code);
+        if (ready != null && ready.optBoolean("complete")) {
+            onScreen(id, () -> showProduct(id, ready));
+            return;
+        }
         new Thread(() -> {
             try {
                 byte[] body = download("https://world.openfoodfacts.org/api/v2/product/" + code
@@ -171,7 +180,13 @@ public class MainActivity extends Activity {
                 JSONObject found = Usda.complete(code,
                         data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product"));
                 JSONObject product = found == null ? new JSONObject() : found;
+                String original = product.toString();
                 complete(code, product);
+                JSONObject untouched = new JSONObject(original);
+                runOnUiThread(() -> {
+                    current = untouched;
+                    currentCode = code;
+                });
                 onScreen(id, () -> showProduct(id, product));
             } catch (IOException | JSONException e) {
                 JSONObject saved = saved(code);
@@ -289,6 +304,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
             return;
         }
+        LabelReader.prepare(this);
         File file = photo();
         file.getParentFile().mkdirs();
         file.delete();
@@ -312,6 +328,7 @@ public class MainActivity extends Activity {
     private void readPhoto() {
         final int id = begin(Lang.t("Чета съставките…"));
         final String code = barcode;
+        final JSONObject known = code.equals(currentCode) ? current : null;
         new Thread(() -> {
             String title = "Снимката не се чете добре";
             String seen = "";
@@ -323,6 +340,13 @@ public class MainActivity extends Activity {
                     JSONObject read = fromLabel(label);
                     if (estimate(read).usable()) {
                         title = "";
+                        if (known != null) {
+                            JSONObject product = new JSONObject(known.toString());
+                            merge(product, read);
+                            product.put("also_in_database", !ingredients(known).isEmpty());
+                            product.put("complete", true);
+                            read = product;
+                        }
                         getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(code, read.toString()).apply();
                     }
                 }
@@ -379,11 +403,15 @@ public class MainActivity extends Activity {
 
     /** Връща съдържанието или null, ако сървърът отговори, че няма такъв запис. */
     static byte[] download(String address) throws IOException {
+        return download(12000, address);
+    }
+
+    static byte[] download(int timeout, String address) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         try {
-            connection.setConnectTimeout(12000);
-            connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "PureFood/3.5 (Android)");
+            connection.setConnectTimeout(timeout);
+            connection.setReadTimeout(timeout);
+            connection.setRequestProperty("User-Agent", "PureFood/3.6 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);

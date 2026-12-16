@@ -16,7 +16,9 @@ final class Usda {
         JSONObject values = product == null ? null : product.optJSONObject("nutriments");
         boolean full = values != null && values.has("sugars_100g") && values.has("salt_100g")
                 && values.has("saturated-fat_100g") && !MainActivity.string(product, "ingredients_text").isEmpty();
-        if (full) return product;
+        // В USDA са само продуктите с американски и канадски баркод; за останалите търсенето само би бавило.
+        boolean american = strip(barcode).length() <= 12 && barcode.length() >= 12;
+        if (full || !american) return product;
         try {
             String bare = strip(barcode);
             // В USDA един и същ баркод е записан с различен брой водещи нули.
@@ -24,7 +26,7 @@ final class Usda {
             for (int length = bare.length() + 1; length <= 14; length++) {
                 if (length >= 12) query.append("%20").append(pad(bare, length));
             }
-            byte[] body = MainActivity.download("https://api.nal.usda.gov/fdc/v1/foods/search?api_key=" + KEY
+            byte[] body = MainActivity.download(5000, "https://api.nal.usda.gov/fdc/v1/foods/search?api_key=" + KEY
                     + "&dataType=Branded&pageSize=10&query=" + query);
             if (body == null) return product;
             JSONArray foods = new JSONObject(new String(body, "UTF-8")).optJSONArray("foods");

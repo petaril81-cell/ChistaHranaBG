@@ -13,11 +13,13 @@ final class Label {
             {"it", "ingredienti"}, {"ro", "ingrediente"}, {"pl", "sk[łl]adniki"}, {"cs", "slo[žz]en[íi]"}, {"sk", "zlo[žz]enie"},
             {"hu", "[öo]sszetev[őo]k"}, {"hr", "sastojci"}, {"sl", "sestavine"}, {"nl", "ingredi[ëe]nten"}, {"sv", "ingredienser"},
             {"tr", "[iİ]çindekiler"}, {"mk", "состојки"}, {"ru", "состав"}, {"uk", "склад"}};
-    private static final Pattern END = Pattern.compile(("може да съдържа|възможно е да съдържа|да се съхранява|да\\s*се\\s*с\\p{L}{0,4}ран|съхранява(?:й|не)|"
+    private static final Pattern END = Pattern.compile(("може да съдържа|съдържа следи|възможно е да съдържа|да се съхранява|да\\s*се\\s*с\\p{L}{0,4}ран|съхранява(?:й|не)|"
             + "(?:средн\\p{L}+ )?хранителн\\p{L}+ (?:информация|стойност|състав)|най.?добър|годен до|срок на годност|нетно|нето |произве(?:ден|жда)|"
             + "производител|вносител|дистрибутор|may contain|nutrition|store in|keep in|best before|net w|produced|manufactured|distributed|"
             + "kann spuren|n[äa]hrwert|peut contenir|valeurs nutri|puede contener|informaci[óo]n nutri|pu[òo] contenere|valori nutri|poate con[țt]ine|"
-            + "mo[żz]e zawiera[ćc]|warto[śs][ćc] od[żz]yw|m[ůu][žz]e obsahovat|m[ôo][žz]e obsahova[ťt]|v[ýy][žz]ivov|может содержать|пищевая ценность|\\p{IsGreek}{4,}").replace(" ", "\\s+"), FLAGS);
+            + "mo[żz]e zawiera[ćc]|warto[śs][ćc] od[żz]yw|m[ůu][žz]e obsahovat|m[ôo][žz]e obsahova[ťt]|v[ýy][žz]ivov|может содержать|пищевая ценность|продукти от тях|"
+            // Три алергена подред са от „може да съдържа следи от…“, дори началото да не се чете.
+            + "(?:(?:яйца|фъстъци|ядки|сусам|лупина?|синап|горчица|целина|соя|мляко)[, ]+(?:и )?){2}(?:яйца|фъстъци|ядки|сусам|лупина?|синап|горчица|целина)|\\p{IsGreek}{4,}").replace(" ", "\\s+"), FLAGS);
     /** Производител, телефон, сайт и дълги номера, попаднали между съставките. */
     private static final Pattern NOISE = Pattern.compile("произведено\\s+в\\s+българия|(?:produced|made)\\s+in\\s+bulgaria\\.?|"
             + "(?:тел|tel|phone|факс|fax)\\s*[.:]+\\s*[+\\d][\\d\\s/()-]{5,},?|\\+359[\\d\\s/()-]{6,},?|(?:https?://)?www\\.[\\w.-]+|"
@@ -33,6 +35,56 @@ final class Label {
             + "подправка ароматизанти калциев калциеви динатриев тринатриев киселинността овкусители свински пилешки говежди стартерна").split(" ");
     private static final String LATIN = "ABCEHKMOPTXYaceopxykmuTbHB";
     private static final String CYRILLIC = "АВСЕНКМОРТХУасеорхукмиТьНВ";
+
+    private static final Pattern WEAK_END = Pattern.compile("^(?:най|годен|срок|нет|произв|вносител|дистрибутор|best|net|produced|manufactured|distributed)", FLAGS);
+    private static final Pattern BULGARIAN = Pattern.compile("(?<!\\p{L})(?:съставки(?:те)?|състав)(?!\\p{L})\\s*[:;.]?\\s*", FLAGS);
+    private static final Pattern ANY = any();
+
+    /** Спира четенето, щом българският списък е прочетен докрай. */
+    static final Ocr.Guide GUIDE = new Ocr.Guide() {
+        @Override
+        public boolean started(String text) {
+            return ANY.matcher(letters(text)).find();
+        }
+
+        @Override
+        public boolean finished(String text) {
+            String fixed = letters(text);
+            Matcher start = BULGARIAN.matcher(fixed);
+            if (!start.find() || fixed.length() <= start.end() + 10) return false;
+            String list = fixed.substring(start.end());
+            return end(list) >= 0 || foreign(list) < list.length();
+        }
+    };
+
+    /** Къде свършва списъкът; -1, ако краят не се вижда. Надпис насред ред без точка преди него е от съседна колона. */
+    private static int end(String list) {
+        Matcher matcher = END.matcher(list);
+        for (int from = Math.min(10, list.length()); matcher.find(from); from = matcher.end()) {
+            int before = matcher.start() - 1;
+            while (before >= 0 && (list.charAt(before) == ' ' || list.charAt(before) == Ocr.UNCLEAR)) before--;
+            if (before < 0 || ".;:!*)\n".indexOf(list.charAt(before)) >= 0 || !WEAK_END.matcher(matcher.group()).find()) return matcher.start();
+        }
+        return -1;
+    }
+
+    /** Къде след българския списък започва текст на латиница; дължината на текста, ако няма такъв. */
+    private static int foreign(String list) {
+        int place = 0;
+        for (String line : list.split("\\n")) {
+            int latin = line.replaceAll("[^\\p{IsLatin}]", "").length();
+            int cyrillic = line.replaceAll("[^\\p{IsCyrillic}]", "").length();
+            if (place > 0 && latin > 14 && latin > 2 * cyrillic) return place;
+            place += line.length() + 1;
+        }
+        return list.length();
+    }
+
+    private static Pattern any() {
+        StringBuilder names = new StringBuilder();
+        for (String[] start : STARTS) names.append(names.length() == 0 ? "" : "|").append(start[1]);
+        return Pattern.compile("(?<!\\p{L})(?:" + names + ")(?!\\p{L})", FLAGS);
+    }
 
     /** Списъкът със съставки; празен, ако няма такъв. */
     String ingredients = "";
@@ -93,9 +145,10 @@ final class Label {
         }
         // Надписи от съседната колона, които не са край на списъка.
         best = NOISE.matcher(best).replaceAll(" ");
-        Matcher end = END.matcher(best);
-        boolean complete = end.find(Math.min(10, best.length()));
-        if (complete) best = best.substring(0, end.start());
+        if (language.equals("bg")) best = best.substring(0, Math.min(best.length(), foreign(best)));
+        int end = end(best);
+        boolean complete = end >= 0;
+        if (complete) best = best.substring(0, end);
         for (String line : best.split("\\n")) {
             if (line.trim().isEmpty()) continue;
             lines++;
@@ -147,6 +200,8 @@ final class Label {
             number.appendReplacement(out, Matcher.quoteReplacement(likely ? "E" + fixed : number.group()));
         }
         number.appendTail(out);
+        // "З9%" с кирилско З.
+        out = new StringBuffer(out.toString().replaceAll("(?<![\\p{L}\\d])[Зз](\\d?(?:[.,]\\d+)?\\s?%)", "3$1"));
         // Знакът % понякога се разчита като 96: "2596" вместо "25%".
         return out.toString().replaceAll("(?<![eеEЕ]\\s)(?<![\\p{L}\\d.,-])(\\d{1,2}(?:[.,]\\d)?)\\s?96(?!\\d)", "$1%");
     }
@@ -161,20 +216,21 @@ final class Label {
     }
 
     private static String correct(String text) {
-        Matcher word = Pattern.compile("\\p{IsCyrillic}{6,}").matcher(text);
+        Matcher word = Pattern.compile("\\p{IsCyrillic}{5,}").matcher(text);
         StringBuffer out = new StringBuffer();
         while (word.find()) {
             String value = word.group().toLowerCase(Locale.ROOT);
             String closest = null;
             int least = value.length() >= 9 ? 3 : 2;
+            String whole = value;
             for (String known : WORDS) {
                 if (known.equals(value)) {
                     closest = null;
                     break;
                 }
-                int distance = Math.abs(known.length() - value.length()) >= least || known.length() < 6 ? least : distance(known, value);
+                int distance = Math.abs(known.length() - value.length()) >= least || known.length() < 5 ? least : distance(known, value);
                 // Различен само край е друга форма на думата, а не грешка.
-                if (distance < least && !(value.startsWith(known.substring(0, known.length() - 2)) && value.matches(".*[аоиеят]"))) {
+                if (distance < least && !known.startsWith(whole) && !whole.startsWith(known) && !(value.startsWith(known.substring(0, known.length() - 2)) && value.matches(".*[аоиеят]"))) {
                     least = distance;
                     closest = known;
                 }
