@@ -126,9 +126,21 @@ final class Lang {
         ENGLISH.put("Плодове и зеленчуци", "Fruit and vegetables");
         ENGLISH.put("За този продукт е взета готовата оценка Nutri-Score от базата.", "This product uses the ready-made Nutri-Score grade from the database.");
         ENGLISH.put("Общо точки:", "Total points:");
-        ENGLISH.put("Колкото по-малко, толкова по-добре.", "Fewer is better.");
-        ENGLISH.put("За напитки: до 2 е добре, от 3 до 6 е средно, над 6 е слабо.", "For drinks: up to 2 is good, 3 to 6 is average, above 6 is poor.");
-        ENGLISH.put("До 2 е добре, от 3 до 10 е средно, над 10 е слабо.", "Up to 2 is good, 3 to 10 is average, above 10 is poor.");
+        ENGLISH.put("Колкото по-малко точки, толкова по-висока оценка.", "The fewer the points, the higher the score.");
+        ENGLISH.put("оценка", "score");
+        ENGLISH.put("от 100.", "out of 100.");
+        ENGLISH.put("По-високото число е по-добре", "A higher number is better");
+        ENGLISH.put("Всеки продукт започва от", "Every product starts at");
+        ENGLISH.put("Съставка с висок риск: най-много", "High-risk ingredient: at most");
+        ENGLISH.put("Крайна оценка", "Final score");
+        ENGLISH.put("100 е най-добре, 0 е най-зле. Под 50: по-добре избягвай. От 50 нагоре: консумирай умерено. Добър избор е от 75 нагоре, ако няма вредни съставки и нищо не отнема 10 или повече точки.",
+                "100 is best, 0 is worst. Below 50: better avoid. From 50 up: eat in moderation. Good choice is 75 or more, if there are no harmful ingredients and nothing takes away 10 or more points.");
+        ENGLISH.put("Колко се отнема: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 25, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се отнема половината.",
+                "Points taken away: trans fats 40, titanium dioxide 30, nitrites 25, processed meat 25, high salt 25, nitrates 15, high saturated fat 15, high sugar 10, palm oil 10, synthetic colours 10, sulphites 10, ultra-processed food 10, phosphates 7, sorbates 5, aspartame 5. Medium amounts of salt, fat or sugar take away half.");
+        ENGLISH.put("Точките са избор на приложението според известния риск, не са официален стандарт.", "The points are this app's own choice based on known risk, not an official standard.");
+        ENGLISH.put("Калориите, захарите, наситените мазнини и солта добавят точки и свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците махат точки и я вдигат.",
+                "Calories, sugars, saturated fat and salt add points and lower the score. Protein, fibre, fruit and vegetables remove points and raise it.");
+        ENGLISH.put("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.", "100 is best, 0 is worst: 65 and up is good, 45 to 64 is average, below 45 is poor.");
         ENGLISH.put("Белтъчините не се броят, когато минусите са 11 или повече.", "Protein does not count when the negative points are 11 or more.");
     }
 }

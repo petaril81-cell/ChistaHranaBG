@@ -464,7 +464,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.0 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.1 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -612,6 +612,25 @@ public class MainActivity extends Activity {
         TextView scale = text(Lang.t(score.capped ? "Най-много 49 от 100, защото има съставка с висок риск" : "от 0 до 100"), 14, MUTED, false);
         scale.setGravity(Gravity.CENTER);
         card.addView(scale);
+        TextView better = text(Lang.t("По-високото число е по-добре"), 15, TEXT, true);
+        better.setGravity(Gravity.CENTER);
+        card.addView(better);
+        LinearLayout details = details(card);
+        detail(details, Lang.t("Всеки продукт започва от"), "100", TEXT);
+        for (Score.Item item : score.harmful) detail(details, item.name, "−" + item.points, RED);
+        for (Score.Item item : score.other) detail(details, item.name + (item.reason.isEmpty() ? "" : ": " + item.reason), "−" + item.points, RED);
+        if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-много"), "49", RED);
+        detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), color);
+        for (String line : new String[]{"100 е най-добре, 0 е най-зле. Под 50: по-добре избягвай. От 50 нагоре: консумирай умерено. "
+                + "Добър избор е от 75 нагоре, ако няма вредни съставки и нищо не отнема 10 или повече точки.",
+                "Колко се отнема: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 25, нитрати 15, много наситени мазнини 15, "
+                + "много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. "
+                + "При средно количество сол, мазнини или захар се отнема половината.",
+                "Точките са избор на приложението според известния риск, не са официален стандарт."}) {
+            TextView words2 = text(Lang.t(line), 14, TEXT, false);
+            words2.setPadding(0, dp(12), 0, 0);
+            details.addView(words2);
+        }
     }
 
     /** Всичко, което сваля оценката, в червено с отнетите точки. */
@@ -683,26 +702,37 @@ public class MainActivity extends Activity {
         card.addView(row);
         if (!nutrition.good.isEmpty()) card.addView(text(Lang.t("Плюс:") + " " + TextUtils.join(", ", nutrition.good), 15, GREEN, true));
         if (!nutrition.bad.isEmpty()) card.addView(text(Lang.t("Минус:") + " " + TextUtils.join(", ", nutrition.bad), 15, RED, true));
-        TextView note = text(Lang.t("От 0 до 100, по формулата на Nutri-Score за 100 г.") + (nutrition.noFibre ? " " + Lang.t("Фибрите не са посочени.") : ""), 13, MUTED, false);
+        TextView note = text(Lang.t("По-високото число е по-добре") + ". " + Lang.t("От 0 до 100, по формулата на Nutri-Score за 100 г.") + (nutrition.noFibre ? " " + Lang.t("Фибрите не са посочени.") : ""), 13, MUTED, false);
         note.setPadding(0, dp(8), 0, 0);
         card.addView(note);
-        // Разяснението стои скрито, за да остане екранът кратък.
-        LinearLayout details = column();
-        details.setVisibility(View.GONE);
+        LinearLayout details = details(card);
         for (Nutrition.Part part : nutrition.parts) {
-            LinearLayout line = new LinearLayout(this);
-            line.setPadding(0, dp(10), 0, 0);
-            line.addView(text(part.name + (part.amount.isEmpty() ? "" : ": " + part.amount), 15, TEXT, false), new LinearLayout.LayoutParams(0, -2, 1));
             int shade = part.points == 0 ? MUTED : part.plus ? GREEN : part.points * 2 >= part.most ? RED : AMBER;
             String points = part.points == 0 ? "0" : (part.plus ? "−" : "+") + part.points;
-            line.addView(text(points + " (" + Lang.t("най-много") + " " + part.most + ")", 15, shade, true));
-            details.addView(line);
+            detail(details, part.name + (part.amount.isEmpty() ? "" : ": " + part.amount), points + " (" + Lang.t("най-много") + " " + part.most + ")", shade);
         }
         TextView summary = text(nutrition.summary(), 14, TEXT, false);
         summary.setPadding(0, dp(12), 0, 0);
         details.addView(summary);
+    }
+
+    /** Бутон „Как е оценено?“ и разяснение под него; стои скрито, за да остане екранът кратък. */
+    private LinearLayout details(LinearLayout card) {
+        LinearLayout details = column();
+        details.setVisibility(View.GONE);
         secondary(card, "Как е оценено?", () -> details.setVisibility(details.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
-        card.addView(details);
+        card.addView(details, new LinearLayout.LayoutParams(-1, -2));
+        return details;
+    }
+
+    private void detail(LinearLayout details, String name, String points, int color) {
+        LinearLayout line = new LinearLayout(this);
+        line.setPadding(0, dp(10), 0, 0);
+        line.addView(text(name, 15, TEXT, false), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView number = text(points, 15, color, true);
+        number.setPadding(dp(10), 0, 0, 0);
+        line.addView(number);
+        details.addView(line);
     }
 
     /** Показва съставките веднага; ако са на друг език, ги превежда сам и ги подменя. */

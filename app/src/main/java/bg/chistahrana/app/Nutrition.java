@@ -45,7 +45,6 @@ final class Nutrition {
     final int value;
     /** Сборът на точките; смислен е само ако има parts. */
     private int total;
-    private boolean drink;
     /** Празно, ако оценката идва от готовата буква в базата. */
     final List<Part> parts = new ArrayList<>();
     /** Белтъчините не помагат на оценката, защото минусите са твърде много. */
@@ -100,7 +99,6 @@ final class Nutrition {
                 : scale(score, new double[]{-10, 0, 2, 10, 18, 40}, new double[]{100, 80, 65, 45, 22, 0});
         Nutrition result = new Nutrition((int) Math.round(value), Double.isNaN(fibre));
         result.total = score;
-        result.drink = drink;
         result.proteinIgnored = !countProtein && proteinPoints > 0;
         result.parts.add(new Part("Калории", Math.round(energy / 4.184) + " kcal", energyPoints, 10, false));
         result.parts.add(new Part("Захари", grams(sugars), sugarPoints, drink ? 10 : 15, false));
@@ -124,8 +122,10 @@ final class Nutrition {
     /** Сборът и какво означава той, с думи. */
     String summary() {
         if (parts.isEmpty()) return Lang.t("За този продукт е взета готовата оценка Nutri-Score от базата.");
-        return Lang.t("Общо точки:") + " " + total + ". " + Lang.t("Колкото по-малко, толкова по-добре.") + " "
-                + Lang.t(drink ? "За напитки: до 2 е добре, от 3 до 6 е средно, над 6 е слабо." : "До 2 е добре, от 3 до 10 е средно, над 10 е слабо.")
+        return Lang.t("Общо точки:") + " " + total + " = " + Lang.t("оценка") + " " + value + " " + Lang.t("от 100.") + " "
+                + Lang.t("Колкото по-малко точки, толкова по-висока оценка.") + " "
+                + Lang.t("Калориите, захарите, наситените мазнини и солта добавят точки и свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците махат точки и я вдигат.") + " "
+                + Lang.t("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.")
                 + (proteinIgnored ? " " + Lang.t("Белтъчините не се броят, когато минусите са 11 или повече.") : "");
     }
 
