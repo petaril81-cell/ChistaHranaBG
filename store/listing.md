@@ -20,7 +20,7 @@
 С бутона „Как е оценено?“ виждаш точно кое с колко е променило оценката.
 
 НЯМА ГО В БАЗАТА? СНИМАЙ ЕТИКЕТА
-Снимай съставките или таблицата с хранителните стойности. Приложението чете текста направо на телефона, дори без интернет, и следващия път познава продукта по баркода.
+Снимай съставките или таблицата с хранителните стойности. Приложението чете текста направо на телефона и следващия път познава продукта по баркода.
 
 КАКВО ПОКАЗВА
 • Е-номера с цвят според риска
@@ -51,7 +51,7 @@ TWO CLEAR SCORES
 Tap “How is this scored?” to see exactly what changed the score and by how much.
 
 NOT IN THE DATABASE? PHOTOGRAPH THE LABEL
-Take a photo of the ingredients or the nutrition table. The app reads the text right on your phone, even offline, and next time it knows the product by its barcode.
+Take a photo of the ingredients or the nutrition table. The app reads the text right on your phone, and next time it knows the product by its barcode.
 
 WHAT YOU SEE
 • E-numbers coloured by risk
