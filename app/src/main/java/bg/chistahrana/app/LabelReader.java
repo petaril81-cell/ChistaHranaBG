@@ -72,6 +72,8 @@ final class LabelReader {
             // Редовете се четат едновременно, по един на нишка; търсенето на редове ползва всички ядра само.
             OrtSession.SessionOptions options = new OrtSession.SessionOptions();
             options.setIntraOpNumThreads(name.equals("detect.onnx") ? workers() : 1);
+            // Иначе нишките на търсенето се въртят напразно и пречат на четенето след него.
+            options.addConfigEntry("session.force_spinning_stop", "1");
             session = environment.createSession(bytes(in), options);
         }
         String input = session.getInputNames().iterator().next();
@@ -122,6 +124,6 @@ final class LabelReader {
         if (degrees == 0) return bitmap;
         Matrix matrix = new Matrix();
         matrix.postRotate(degrees);
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, false);
     }
 }

@@ -262,7 +262,8 @@ final class Ocr {
         for (Line line : lines) {
             tasks.add(threads.submit(() -> {
                 recognize(line, false, 0);
-                if (line.confidence >= 0.9) return null;
+                // Под 0,5 обикновено е друга азбука или шарка: второто четене само бави.
+                if (line.confidence >= 0.9 || line.confidence < 0.5) return null;
                 String text = line.text;
                 double confidence = line.confidence;
                 recognize(line, true, 0);

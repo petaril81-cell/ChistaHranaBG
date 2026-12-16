@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
     /** Продуктът на екрана и неговият баркод, за да не се тегли пак след снимка. */
     private JSONObject current;
     private String currentCode = "";
+    /** Зареждането на последния сканиран продукт. */
+    private Thread background;
     /** Поискана е снимка на таблицата, а не на съставките. */
     private boolean table;
     /** Номер на последното сканиране: закъснели отговори за предишен продукт се пренебрегват. */
@@ -90,6 +92,13 @@ public class MainActivity extends Activity {
         if (state != null) {
             barcode = state.getString("barcode", "");
             table = state.getBoolean("table");
+            // Телефонът често затваря приложението, докато камерата е отворена: продуктът не се тегли втори път.
+            try {
+                current = new JSONObject(state.getString("current", ""));
+                currentCode = barcode;
+            } catch (JSONException e) {
+                current = null;
+            }
         }
         buildScreen();
         if (!barcode.isEmpty()) loadProduct();
@@ -100,6 +109,7 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(state);
         state.putString("barcode", barcode);
         state.putBoolean("table", table);
+        if (current != null && barcode.equals(currentCode)) state.putString("current", current.toString());
     }
 
     @Override
@@ -180,7 +190,7 @@ public class MainActivity extends Activity {
             onScreen(id, () -> showProduct(id, ready));
             return;
         }
-        new Thread(() -> {
+        Thread loading = new Thread(() -> {
             try {
                 byte[] body = download("https://world.openfoodfacts.org/api/v2/product/" + code
                         + ".json?product_type=all&fields=" + FIELDS);
@@ -188,14 +198,16 @@ public class MainActivity extends Activity {
                 JSONObject found = Usda.complete(code,
                         data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product"));
                 JSONObject product = found == null ? new JSONObject() : found;
-                String original = product.toString();
-                complete(code, product);
-                JSONObject untouched = new JSONObject(original);
+                JSONObject untouched = new JSONObject(product.toString());
                 runOnUiThread(() -> {
                     current = untouched;
                     currentCode = code;
                 });
+                addSaved(code, product);
                 onScreen(id, () -> showProduct(id, product));
+                // Снимката в базата се чете бавно, затова известното се показва веднага, а прочетеното го допълва.
+                JSONObject read = fromDatabasePhoto(product);
+                if (read != null) onScreen(id, () -> showProduct(id, read));
             } catch (IOException | JSONException e) {
                 JSONObject saved = saved(code);
                 onScreen(id, () -> {
@@ -203,12 +215,17 @@ public class MainActivity extends Activity {
                     else message(Lang.t("Няма интернет връзка. Опитай отново."));
                 });
             }
-        }).start();
+        });
+        background = loading;
+        loading.start();
     }
 
     /** Изчиства екрана, показва, че се работи, и връща номера на новата заявка. */
     private int begin(String words) {
         closeTranslator();
+        // Старото четене се спира, за да не бави новото.
+        if (background != null) background.interrupt();
+        background = null;
         results.removeAllViews();
         ProgressBar progress = new ProgressBar(this);
         progress.setIndeterminateTintList(ColorStateList.valueOf(GREEN));
@@ -226,25 +243,31 @@ public class MainActivity extends Activity {
 
     // ---------- Съставки от опаковката ----------
 
-    /** Ако в базите няма съставки: първо запазеното от предишна снимка, после снимката на етикета в самата база. */
-    private void complete(String code, JSONObject product) throws JSONException {
+    /** Добавя запазеното от предишна снимка. */
+    private void addSaved(String code, JSONObject product) throws JSONException {
         JSONObject saved = saved(code);
-        if (saved != null) {
-            boolean known = !ingredients(product).isEmpty();
-            merge(product, saved);
-            product.put("also_in_database", known);
-            return;
-        }
+        if (saved == null) return;
+        boolean known = !ingredients(product).isEmpty();
+        merge(product, saved);
+        product.put("also_in_database", known);
+    }
+
+    /** Ако в базите няма съставки, чете снимката на етикета в самата база; null, ако не помага. */
+    private JSONObject fromDatabasePhoto(JSONObject product) {
         String photo = string(product, "image_ingredients_url");
-        if (!ingredients(product).isEmpty() || !photo.startsWith("https://")) return;
+        if (!ingredients(product).isEmpty() || !photo.startsWith("https://")) return null;
         try {
             byte[] jpeg = download(photo.replaceFirst("\\.\\d+\\.jpg$", ".full.jpg"));
             Label label = jpeg == null ? null : LabelReader.read(this, jpeg);
-            if (label == null || !label.titled || !label.clear()) return;
+            if (label == null || !label.titled || !label.clear()) return null;
             JSONObject read = fromLabel(label);
-            if (estimate(read).reliable()) merge(product, read);
+            if (!estimate(read).reliable()) return null;
+            JSONObject result = new JSONObject(product.toString());
+            merge(result, read);
+            return result;
         } catch (Exception | OutOfMemoryError e) {
             // Снимката в базата не върши работа: остава потребителят да снима опаковката.
+            return null;
         }
     }
 
