@@ -1,31 +1,74 @@
 package bg.chistahrana.app;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 
-/** Език на приложението: български или английски. Текстовете в кода са на български, тук е английският им вариант. */
+/** Език на приложението. Текстовете в кода са на български, тук е английският им вариант, а останалите са в assets/lang. */
 final class Lang {
-    static boolean english;
+    /** Кодовете и имената, както ги пише самият език. */
+    static final String[] CODES = {"bg", "en", "es", "de", "pl", "pt", "zh", "ja", "hi"};
+    static final String[] NAMES = {"Български", "English", "Español", "Deutsch", "Polski", "Português", "中文", "日本語", "हिन्दी"};
+    static String code = "bg";
     private static final Map<String, String> ENGLISH = new HashMap<>();
+    private static Map<String, String> other = new HashMap<>();
 
     private Lang() { }
 
     /** Първия път следва езика на телефона. */
     static void load(Context context) {
-        boolean phone = !Locale.getDefault().getLanguage().equals("bg");
-        english = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("english", phone);
+        SharedPreferences settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        String phone = Locale.getDefault().getLanguage();
+        String wanted = Arrays.asList(CODES).contains(phone) ? phone : "en";
+        // До версия 5.0 се пазеше само дали е английски.
+        if (settings.contains("english")) wanted = settings.getBoolean("english", false) ? "en" : "bg";
+        use(context, settings.getString("language", wanted));
     }
 
-    static void change(Context context) {
-        english = !english;
-        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("english", english).apply();
+    static void change(Context context, String language) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("language", language).apply();
+        use(context, language);
+    }
+
+    private static void use(Context context, String language) {
+        code = language;
+        other = new HashMap<>();
+        if (language.equals("bg") || language.equals("en")) return;
+        try (InputStream in = context.getAssets().open("lang/" + language + ".json")) {
+            JSONObject texts = new JSONObject(new String(LabelReader.bytes(in), StandardCharsets.UTF_8));
+            for (Iterator<String> keys = texts.keys(); keys.hasNext(); ) {
+                String key = keys.next();
+                other.put(key, texts.getString(key));
+            }
+        } catch (IOException | JSONException e) {
+            // Без превода остава английският текст.
+        }
+    }
+
+    static boolean bulgarian() {
+        return code.equals("bg");
+    }
+
+    /** Десетичният знак е запетая в тези езици. */
+    static boolean comma() {
+        return "bg es de pl pt".contains(code);
     }
 
     static String t(String bulgarian) {
-        String translated = english ? ENGLISH.get(bulgarian) : null;
+        if (bulgarian()) return bulgarian;
+        String translated = other.get(bulgarian);
+        if (translated == null) translated = ENGLISH.get(bulgarian);
         return translated == null ? bulgarian : translated;
     }
 

@@ -2,6 +2,7 @@ package bg.chistahrana.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Context;
@@ -49,6 +50,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -132,14 +134,16 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(text("Pure Food", 26, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
-        Button language = button(Lang.english ? "BG" : "EN", Color.rgb(20, 92, 57), Color.WHITE, 15);
+        Button language = button(Lang.code.toUpperCase(Locale.ROOT), Color.rgb(20, 92, 57), Color.WHITE, 15);
         language.setMinWidth(0);
         language.setMinimumWidth(0);
-        language.setOnClickListener(v -> {
-            Lang.change(this);
-            buildScreen();
-            if (barcode.isEmpty()) showAboutLink(); else loadProduct();
-        });
+        language.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setSingleChoiceItems(Lang.NAMES, Arrays.asList(Lang.CODES).indexOf(Lang.code), (dialog, chosen) -> {
+                    dialog.dismiss();
+                    Lang.change(this, Lang.CODES[chosen]);
+                    buildScreen();
+                    if (barcode.isEmpty()) showAboutLink(); else loadProduct();
+                }).show());
         top.addView(language, new LinearLayout.LayoutParams(dp(56), dp(48)));
         header.addView(top);
         Button scan = button(Lang.t("Сканирай баркод"), Color.WHITE, GREEN, 20);
@@ -197,7 +201,7 @@ public class MainActivity extends Activity {
         Thread loading = new Thread(() -> {
             try {
                 byte[] body = download("https://world.openfoodfacts.org/api/v2/product/" + code
-                        + ".json?product_type=all&fields=" + FIELDS);
+                        + ".json?product_type=all&fields=" + FIELDS + ",product_name_" + Lang.code + ",ingredients_text_" + Lang.code);
                 JSONObject data = body == null ? null : new JSONObject(new String(body, StandardCharsets.UTF_8));
                 JSONObject found = Usda.complete(code,
                         data == null || data.optInt("status", 0) != 1 ? null : data.optJSONObject("product"));
@@ -281,6 +285,7 @@ public class MainActivity extends Activity {
             for (String key : new String[]{"ingredients_text_bg", "ingredients_text_en", "ingredients", "additives_tags", "ingredients_analysis_tags"}) {
                 product.remove(key);
             }
+            for (String code : Lang.CODES) product.remove("ingredients_text_" + code);
         }
         JSONObject values = label.getJSONObject("nutriments");
         JSONObject known = product.optJSONObject("nutriments");
@@ -476,7 +481,9 @@ public class MainActivity extends Activity {
     private void secondary(LinearLayout parent, String label, Runnable action) {
         Button button = button(Lang.t(label), Color.rgb(226, 240, 231), GREEN, 16);
         button.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(50));
+        // На някои езици надписът е по-дълъг и заема два реда.
+        button.setMinHeight(dp(50));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(10);
         parent.addView(button, params);
     }
@@ -515,7 +522,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/5.0 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/5.1 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -693,7 +700,7 @@ public class MainActivity extends Activity {
                 }
             }).start();
         }
-        String name = string(p, Lang.english ? "product_name_en" : "product_name_bg");
+        String name = string(p, "product_name_" + Lang.code);
         if (name.isEmpty()) name = string(p, "product_name");
         String brand = string(p, "brands");
         LinearLayout names = column();
@@ -863,11 +870,13 @@ public class MainActivity extends Activity {
 
     /** Показва съставките веднага; ако са на друг език, ги превежда сам и ги подменя. */
     private void showIngredients(int id, JSONObject p) {
-        String wanted = Lang.english ? "en" : "bg";
+        String wanted = Lang.code;
         String language = string(p, "lang");
         String original = string(p, "ingredients_text_" + wanted);
         if (!original.isEmpty()) {
             language = wanted;
+        } else if (language.equals(wanted) && !string(p, "ingredients_text").isEmpty()) {
+            original = string(p, "ingredients_text");
         } else if (!string(p, "ingredients_text_en").isEmpty()) {
             original = string(p, "ingredients_text_en");
             language = "en";
@@ -888,7 +897,7 @@ public class MainActivity extends Activity {
         try {
             current = Translation.getClient(new TranslatorOptions.Builder()
                 .setSourceLanguage(source)
-                .setTargetLanguage(Lang.english ? TranslateLanguage.ENGLISH : TranslateLanguage.BULGARIAN)
+                .setTargetLanguage(wanted)
                 .build());
         } catch (RuntimeException e) {
             // На телефони без услугите на Google преводът може да липсва: остава оригиналът.

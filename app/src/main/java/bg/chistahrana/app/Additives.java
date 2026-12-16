@@ -101,7 +101,7 @@ final class Additives {
             String code = letters.containsKey(number) ? number + letters.get(number) : String.valueOf(number);
             String line = BY_CODE.containsKey(code) ? BY_CODE.get(code) : BY_CODE.get(String.valueOf(number));
             char level = line == null ? '?' : line.charAt(0);
-            String name = line == null ? "" : line.substring(2).split("\\|")[Lang.english ? 1 : 0];
+            String name = line == null ? "" : line.substring(2).split("\\|")[Lang.bulgarian() ? 0 : 1];
             sorted.put("ryg?".indexOf(level) + String.format(Locale.ROOT, "%04d", number), new Entry("E" + code, level, name));
         }
         return new ArrayList<>(sorted.values());

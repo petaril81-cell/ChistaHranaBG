@@ -180,7 +180,7 @@ final class Nutrition {
 
     private static String grams(double value) {
         String text = String.format(Locale.ROOT, "%.2f", value).replaceAll("\\.?0+$", "");
-        return Lang.english ? text + " g" : text.replace('.', ',') + " г";
+        return (Lang.comma() ? text.replace('.', ',') : text) + (Lang.bulgarian() ? " г" : " g");
     }
 
     private static int points(double amount, double[] limits) {
