@@ -39,12 +39,13 @@ final class Label {
     private static final Pattern WEAK_END = Pattern.compile("^(?:най|годен|срок|нет|произв|вносител|дистрибутор|best|net|produced|manufactured|distributed)", FLAGS);
     private static final Pattern BULGARIAN = Pattern.compile("(?<!\\p{L})(?:съставки(?:те)?|състав)(?!\\p{L})\\s*[:;.]?\\s*", FLAGS);
     private static final Pattern ANY = any();
+    private static final Pattern TABLE = Pattern.compile("енергийна|хранителна информация|nutrition|\\d\\s*(?:kj|kcal|ккал)", FLAGS);
 
     /** Спира четенето, щом българският списък е прочетен докрай. */
     static final Ocr.Guide GUIDE = new Ocr.Guide() {
         @Override
         public boolean started(String text) {
-            return ANY.matcher(letters(text)).find();
+            return ANY.matcher(letters(text)).find() || TABLE.matcher(text).find();
         }
 
         @Override
@@ -98,12 +99,19 @@ final class Label {
     double sugars = Double.NaN;
     double saturated = Double.NaN;
     double salt = Double.NaN;
+    /** Енергия в kJ, белтъчини и фибри на 100 г, за оценката на хранителните качества. */
+    double energy = Double.NaN;
+    double proteins = Double.NaN;
+    double fibre = Double.NaN;
 
     Label(Ocr.Result recognized) {
         String rows = letters(recognized.rows);
         sugars = amount(rows, "захари|sugars?|zucker|sucres|az[úu]cares|zuccheri|zaharuri|cukry", 100);
         saturated = amount(rows, "наситени(?: мастни киселини| мазнини)?|saturates?|saturated(?: fat)?|ges[äa]ttigte fetts[äa]uren|satur[ée]s|saturadas|saturi|saturate|nasycone", 100);
         salt = amount(rows, "сол|salt|salz|sel|sal|sale|sare|s[óo]l|s[ůu]l", 100);
+        proteins = amount(rows, "белтъчини|белтъци|протеини?|proteins?|eiwei[ßs]+|prot[ée]ines|prote[íi]nas|proteine|proteiny|bia[łl]ko|b[íi]lkoviny|proteini", 100);
+        fibre = amount(rows, "(?:хранителни )?(?:влакнини|фибри)|(?:dietary )?fib(?:re|er)s?|ballaststoffe|fibres alimentaires|b[łl]onnik|vl[áa]knina", 100);
+        energy = energy(rows);
         drink = Pattern.compile("100\\s?(?:мл|ml)(?!\\p{L})", FLAGS).matcher(rows).find();
 
         String best = "";
@@ -160,6 +168,24 @@ final class Label {
         if (!complete && (best.endsWith(",") || best.endsWith("-") || best.endsWith(":")
                 || count(best, '(') > count(best, ')'))) unclear++;
         ingredients = correct(best);
+    }
+
+    /** Колко от стойностите в таблицата са прочетени. */
+    int values() {
+        int count = 0;
+        for (double value : new double[]{energy, sugars, saturated, salt, proteins}) if (!Double.isNaN(value)) count++;
+        return count;
+    }
+
+    private static double energy(String rows) {
+        Matcher joules = Pattern.compile("(?<![\\d.,])(\\d{1,2}\\s\\d{3}|\\d{2,4})(?:[.,]\\d)?\\s*(?:kj|кдж)", FLAGS).matcher(rows);
+        double value = Double.NaN;
+        if (joules.find()) value = Double.parseDouble(joules.group(1).replaceAll("\\s", ""));
+        else {
+            Matcher calories = Pattern.compile("(?<![\\d.,])(\\d{1,3})(?:[.,]\\d)?\\s*(?:kcal|ккал)", FLAGS).matcher(rows);
+            if (calories.find()) value = Double.parseDouble(calories.group(1)) * 4.184;
+        }
+        return value <= 3800 ? value : Double.NaN;
     }
 
     /** Ако много от редовете са неясни, оценката би била подвеждаща. Без заглавие „Съставки“ се иска по-ясен текст. */

@@ -90,5 +90,29 @@ final class Lang {
         ENGLISH.put("Съставките са от база данни. Ако на опаковката пише друго, снимай ги и ще преизчисля оценката.", "These ingredients come from a database. If the pack says something else, photograph them to recalculate the score.");
         ENGLISH.put("Снимай съставките, за да проверя и за вредни добавки.", "Photograph the ingredients so harmful additives can be checked too.");
         ENGLISH.put("Снимай пак", "Take another photo");
+        ENGLISH.put("Сорбати", "Sorbates");
+        ENGLISH.put("В голямо френско наблюдение са свързани с повече случаи на рак. Не е доказано, че са причината.", "Linked to more cancer cases in a large French cohort. They are not proven to be the cause.");
+        ENGLISH.put("Преработено месо", "Processed meat");
+        ENGLISH.put("Според IARC редовната консумация причинява рак на дебелото черво; рискът расте с количеството.", "According to IARC, eating it regularly causes colorectal cancer; the risk grows with the amount.");
+        ENGLISH.put("белтъчини", "protein");
+        ENGLISH.put("фибри", "fibre");
+        ENGLISH.put("плодове и зеленчуци", "fruit and vegetables");
+        ENGLISH.put("захар", "sugar");
+        ENGLISH.put("наситени мазнини", "saturated fat");
+        ENGLISH.put("сол", "salt");
+        ENGLISH.put("калории", "calories");
+        ENGLISH.put("подсладители", "sweeteners");
+        ENGLISH.put("Оценка за вредни съставки", "Harmful ingredients score");
+        ENGLISH.put("Най-много 49 от 100, защото има съставка с висок риск", "At most 49 out of 100, because of a high-risk ingredient");
+        ENGLISH.put("Добавки (Е-номера)", "Additives (E-numbers)");
+        ENGLISH.put("няма я в нашия списък", "not in our list");
+        ENGLISH.put("Червено: рискова. Оранжево: съмнителна или в големи количества. Зелено: без известен проблем при обичайна употреба.", "Red: risky. Orange: questionable or only in large amounts. Green: no known problem in normal use.");
+        ENGLISH.put("Полезност", "Nutritional quality");
+        ENGLISH.put("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна.", "No data on calories, protein and the other values. Photograph the nutrition table to calculate it.");
+        ENGLISH.put("Снимай таблицата", "Photograph the nutrition table");
+        ENGLISH.put("Плюс:", "Plus:");
+        ENGLISH.put("Минус:", "Minus:");
+        ENGLISH.put("От 0 до 100, по формулата на Nutri-Score за 100 г.", "0 to 100, based on the Nutri-Score formula per 100 g.");
+        ENGLISH.put("Фибрите не са посочени.", "Fibre is not stated.");
     }
 }

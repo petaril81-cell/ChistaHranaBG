@@ -71,7 +71,7 @@ final class Usda {
             double value = nutrient.optDouble("value");
             if (Double.isNaN(value)) continue;
             int id = nutrient.optInt("nutrientId");
-            String key = id == 1003 ? "proteins" : id == 1004 ? "fat" : id == 1008 ? "energy-kcal" : id == 1258 ? "saturated-fat"
+            String key = id == 1003 ? "proteins" : id == 1079 ? "fiber" : id == 1004 ? "fat" : id == 1008 ? "energy-kcal" : id == 1258 ? "saturated-fat"
                     : id == 2000 ? "sugars" : id == 1093 ? "salt" : "";
             // USDA дава натрий в милиграми: сол = натрий × 2,5.
             if (id == 1093) value = value * 2.5 / 1000;

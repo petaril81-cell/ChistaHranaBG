@@ -1,0 +1,106 @@
+package bg.chistahrana.app;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * Хранителни качества по публичния алгоритъм Nutri-Score 2023 за 100 г или 100 мл, превърнати в скала 0–100.
+ * Превръщането в 0–100 е на приложението. Изчислява се само от истински стойности, не от приблизителни.
+ */
+final class Nutrition {
+    private static final double[] ENERGY = {335, 670, 1005, 1340, 1675, 2010, 2345, 2680, 3015, 3350};
+    private static final double[] SUGARS = {3.4, 6.8, 10, 14, 17, 20, 24, 27, 31, 34, 37, 41, 44, 48, 51};
+    private static final double[] PROTEINS = {2.4, 4.8, 7.2, 9.6, 12, 14, 17};
+    private static final double[] FIBRE = {3.0, 4.1, 5.2, 6.3, 7.4};
+    private static final double[] DRINK_ENERGY = {30, 90, 150, 210, 240, 270, 300, 330, 360, 390};
+    private static final double[] DRINK_SUGARS = {0.5, 2, 3.5, 5, 6, 7, 8, 9, 10, 11};
+    private static final double[] DRINK_PROTEINS = {1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0};
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    private static final Pattern RED_MEAT = Pattern.compile("свинск|говежд|телешк|агнешк|pork|beef|veal|lamb", FLAGS);
+    private static final Pattern CHEESE = Pattern.compile("сирене|кашкавал|cheese", FLAGS);
+    private static final Pattern FATS = Pattern.compile("en:(?:fats|vegetable-oils|vegetable-fats|olive-oils|butters|creams|nuts|seeds|nuts-and-their-products)(?=[,\\]])");
+
+    final int value;
+    final List<String> good = new ArrayList<>();
+    final List<String> bad = new ArrayList<>();
+    /** Няма данни за фибрите: оценката може да е малко по-ниска от истинската. */
+    final boolean noFibre;
+
+    private Nutrition(int value, boolean noFibre) {
+        this.value = value;
+        this.noFibre = noFibre;
+    }
+
+    /** Връща null, ако няма достатъчно данни. */
+    static Nutrition of(JSONObject values, List<String> categories, String name, String ingredients, String grade) {
+        double energy = values.optDouble("energy-kj_100g", values.optDouble("energy-kcal_100g") * 4.184);
+        double sugars = values.optDouble("sugars_100g");
+        double saturated = values.optDouble("saturated-fat_100g");
+        double salt = values.optDouble("salt_100g");
+        double proteins = values.optDouble("proteins_100g");
+        double fibre = values.optDouble("fiber_100g");
+        String tags = categories.toString();
+        boolean missing = Double.isNaN(energy + sugars + saturated + salt + proteins);
+        // За мазнини и ядки формулата е друга; там се ползва готовата буква от базата.
+        if (missing || energy > 3000 || FATS.matcher(tags).find()) {
+            int place = grade.length() == 1 ? "abcde".indexOf(grade) : -1;
+            return place < 0 ? null : new Nutrition(new int[]{90, 72, 55, 33, 11}[place], false);
+        }
+        boolean drink = categories.contains("en:beverages");
+        double fruit = values.optDouble("fruits-vegetables-legumes-estimate-from-ingredients_100g", 0);
+        int energyPoints = points(energy, drink ? DRINK_ENERGY : ENERGY);
+        int sugarPoints = points(sugars, drink ? DRINK_SUGARS : SUGARS);
+        int fatPoints = steps(saturated, 1, 10);
+        int saltPoints = steps(salt, 0.2, 20);
+        int proteinPoints = points(proteins, drink ? DRINK_PROTEINS : PROTEINS);
+        if (RED_MEAT.matcher(ingredients).find()) proteinPoints = Math.min(2, proteinPoints);
+        int fibrePoints = Double.isNaN(fibre) ? 0 : points(fibre, FIBRE);
+        int fruitPoints = drink ? fruit > 80 ? 6 : fruit > 60 ? 4 : fruit > 40 ? 2 : 0 : fruit > 80 ? 5 : fruit > 60 ? 2 : fruit > 40 ? 1 : 0;
+        int negative = energyPoints + sugarPoints + fatPoints + saltPoints;
+        boolean sweetener = false;
+        for (Additives.Entry entry : Additives.find(new ArrayList<>(), ingredients)) {
+            sweetener |= entry.code.matches("E(?:95[0-57]|959|96[0-2]|969)");
+        }
+        if (drink && sweetener) negative += 4;
+        boolean cheese = tags.contains("en:cheeses") || CHEESE.matcher(name).find();
+        boolean countProtein = drink || negative < 11 || cheese;
+        int score = negative - fibrePoints - fruitPoints - (countProtein ? proteinPoints : 0);
+        // Границите са тези между буквите A–E; водата е единствената напитка с най-висока оценка.
+        double value = drink
+                ? energy <= 4 && score <= 0 ? 100 : scale(score, new double[]{-7, 2, 6, 9, 20}, new double[]{80, 65, 45, 22, 0})
+                : scale(score, new double[]{-10, 0, 2, 10, 18, 40}, new double[]{100, 80, 65, 45, 22, 0});
+        Nutrition result = new Nutrition((int) Math.round(value), Double.isNaN(fibre));
+        if (countProtein && proteinPoints >= 4) result.good.add(Lang.t("белтъчини"));
+        if (fibrePoints >= 2) result.good.add(Lang.t("фибри"));
+        if (fruitPoints > 0) result.good.add(Lang.t("плодове и зеленчуци"));
+        if (sugarPoints >= 5) result.bad.add(Lang.t("захар"));
+        if (fatPoints >= 5) result.bad.add(Lang.t("наситени мазнини"));
+        if (saltPoints >= 5) result.bad.add(Lang.t("сол"));
+        if (energyPoints >= 5) result.bad.add(Lang.t("калории"));
+        if (drink && sweetener) result.bad.add(Lang.t("подсладители"));
+        return result;
+    }
+
+    private static int points(double amount, double[] limits) {
+        int points = 0;
+        while (points < limits.length && amount > limits[points]) points++;
+        return points;
+    }
+
+    private static int steps(double amount, double step, int most) {
+        int points = 0;
+        while (points < most && amount > (points + 1) * step + 1e-9) points++;
+        return points;
+    }
+
+    private static double scale(double score, double[] from, double[] to) {
+        if (score <= from[0]) return to[0];
+        for (int i = 1; i < from.length; i++) {
+            if (score <= from[i]) return to[i - 1] + (to[i] - to[i - 1]) * (score - from[i - 1]) / (from[i] - from[i - 1]);
+        }
+        return to[to.length - 1];
+    }
+}

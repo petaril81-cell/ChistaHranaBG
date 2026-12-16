@@ -237,12 +237,26 @@ final class Ocr {
         // Всичко, което е близо до дълъг ред, се пази.
         List<Line> longLines = new ArrayList<>();
         for (Line line : lines) if (line.width / line.height >= Math.min(5, most * 0.6)) longLines.add(line);
+        // Таблица има къси числа далеч вдясно от надписа, затова по дължина важи обхватът на всички дълги редове.
+        double[] from = new double[longLines.size()];
+        double[] to = new double[longLines.size()];
+        for (int i = 0; i < from.length; i++) {
+            Line other = longLines.get(i);
+            for (Line line : longLines) {
+                double along = (line.x - other.x) * other.ux + (line.y - other.y) * other.uy;
+                double half = Math.abs(line.ux * other.ux + line.uy * other.uy) * line.width / 2;
+                from[i] = Math.min(from[i], along - half);
+                to[i] = Math.max(to[i], along + half);
+            }
+        }
         for (Line line : lines) {
-            for (Line other : longLines) {
+            for (int i = 0; i < from.length; i++) {
+                Line other = longLines.get(i);
                 double reach = other.height * 4;
                 double dx = line.x - other.x;
                 double dy = line.y - other.y;
-                boolean close = Math.abs(dx * other.ux + dy * other.uy) < other.width / 2 + reach
+                double along = dx * other.ux + dy * other.uy;
+                boolean close = along > from[i] - reach && along < to[i] + reach
                         && Math.abs(-dx * other.uy + dy * other.ux) < other.height / 2 + reach;
                 if (!close || line.height > 2.5 * other.height || other.height > 2.5 * line.height) continue;
                 text.add(line);

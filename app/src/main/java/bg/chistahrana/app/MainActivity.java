@@ -16,6 +16,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -66,7 +67,7 @@ public class MainActivity extends Activity {
 
     private static final String FIELDS = "product_name,product_name_bg,product_name_en,brands,lang,ingredients_text,"
             + "ingredients_text_bg,ingredients_text_en,ingredients,additives_tags,ingredients_analysis_tags,nova_group,"
-            + "nutriments,nutrient_levels,categories_tags,image_front_small_url,image_ingredients_url";
+            + "nutriments,nutrient_levels,categories_tags,image_front_small_url,image_ingredients_url,nutriscore_grade";
     private static final int PHOTO_REQUEST = 7101;
     private static final int CAMERA_REQUEST = 7102;
 
@@ -242,13 +243,18 @@ public class MainActivity extends Activity {
 
     /** Съставките от етикета заменят тези в базата; измерените стойности в базата остават. */
     private static void merge(JSONObject product, JSONObject label) throws JSONException {
-        for (String key : new String[]{"ingredients_text_bg", "ingredients_text_en", "ingredients", "additives_tags", "ingredients_analysis_tags"}) {
-            product.remove(key);
+        if (label.has("ingredients_text")) {
+            for (String key : new String[]{"ingredients_text_bg", "ingredients_text_en", "ingredients", "additives_tags", "ingredients_analysis_tags"}) {
+                product.remove(key);
+            }
         }
         JSONObject values = label.getJSONObject("nutriments");
         JSONObject known = product.optJSONObject("nutriments");
-        for (String key : new String[]{"sugars_100g", "saturated-fat_100g", "salt_100g"}) {
-            if (known != null && known.has(key)) values.put(key, known.get(key));
+        if (known != null) {
+            for (Iterator<String> keys = known.keys(); keys.hasNext(); ) {
+                String key = keys.next();
+                values.put(key, known.get(key));
+            }
         }
         for (Iterator<String> keys = label.keys(); keys.hasNext(); ) {
             String key = keys.next();
@@ -259,16 +265,12 @@ public class MainActivity extends Activity {
     /** Прочетеното от етикета във вида, в който са и данните от Open Food Facts. */
     private static JSONObject fromLabel(Label label) throws JSONException {
         JSONObject product = new JSONObject();
+        putValues(product, label);
         product.put("ingredients_text", label.ingredients);
         product.put("lang", label.language);
         product.put("from_photo", true);
         product.put("unclear", label.unclear);
         if (label.drink) product.put("categories_tags", new JSONArray().put("en:beverages"));
-        JSONObject values = new JSONObject();
-        if (!Double.isNaN(label.sugars)) values.put("sugars_100g", label.sugars);
-        if (!Double.isNaN(label.saturated)) values.put("saturated-fat_100g", label.saturated);
-        if (!Double.isNaN(label.salt)) values.put("salt_100g", label.salt);
-        product.put("nutriments", values);
         String source = TranslateLanguage.fromLanguageTag(label.language);
         if (label.language.equals("bg") || label.language.equals("en") || source == null) return product;
         // Пресмятането познава български и английски, затова другите езици първо се превеждат.
@@ -284,6 +286,14 @@ public class MainActivity extends Activity {
             english.close();
         }
         return product;
+    }
+
+    private static void putValues(JSONObject product, Label label) throws JSONException {
+        JSONObject values = new JSONObject();
+        String[] keys = {"sugars_100g", "saturated-fat_100g", "salt_100g", "energy-kj_100g", "proteins_100g", "fiber_100g"};
+        double[] amounts = {label.sugars, label.saturated, label.salt, label.energy, label.proteins, label.fibre};
+        for (int i = 0; i < keys.length; i++) if (!Double.isNaN(amounts[i])) values.put(keys[i], amounts[i]);
+        product.put("nutriments", values);
     }
 
     private JSONObject saved(String code) {
@@ -328,7 +338,10 @@ public class MainActivity extends Activity {
     private void readPhoto() {
         final int id = begin(Lang.t("Чета съставките…"));
         final String code = barcode;
-        final JSONObject known = code.equals(currentCode) ? current : null;
+        JSONObject before = saved(code);
+        // При втора снимка се допълва вече запазеното, напр. таблицата след съставките.
+        final boolean again = before != null && before.optBoolean("complete");
+        final JSONObject known = again ? before : code.equals(currentCode) ? current : null;
         new Thread(() -> {
             String title = "Снимката не се чете добре";
             String seen = "";
@@ -343,12 +356,26 @@ public class MainActivity extends Activity {
                         if (known != null) {
                             JSONObject product = new JSONObject(known.toString());
                             merge(product, read);
-                            product.put("also_in_database", !ingredients(known).isEmpty());
+                            product.put("also_in_database", again ? known.optBoolean("also_in_database") || !known.optBoolean("from_photo") && !ingredients(known).isEmpty()
+                                    : !ingredients(known).isEmpty());
                             product.put("complete", true);
                             read = product;
                         }
                         getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(code, read.toString()).apply();
                     }
+                }
+                if (!title.isEmpty() && label.values() >= 3) {
+                    // Снимана е таблицата с хранителните стойности, а не съставките.
+                    JSONObject table = new JSONObject();
+                    putValues(table, label);
+                    if (known != null) {
+                        JSONObject product = new JSONObject(known.toString());
+                        merge(product, table);
+                        product.put("complete", true);
+                        table = product;
+                    }
+                    title = "";
+                    getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(code, table.toString()).apply();
                 }
             } catch (Throwable e) {
                 // Техническата грешка се показва отделно, за да не изглежда като лоша снимка.
@@ -411,7 +438,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/3.6 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/3.8 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -464,7 +491,7 @@ public class MainActivity extends Activity {
         boolean drink = list(p, "categories_tags").contains("en:beverages");
         Score score = new Score(list(p, "additives_tags"), list(p, "ingredients_analysis_tags"), ingredients, p.optInt("nova_group", 0),
                 sugars, level(levels, "sugars", sugars, drink), saturated, level(levels, "saturated-fat", saturated, drink),
-                salt, level(levels, "salt", salt, drink));
+                salt, level(levels, "salt", salt, drink), string(p, "product_name") + " " + string(p, "product_name_bg") + " " + list(p, "categories_tags"));
         if (understood || !score.harmful.isEmpty()) {
             showScore(score);
             showHarmful(score, ingredients.isEmpty());
@@ -472,6 +499,9 @@ public class MainActivity extends Activity {
             // Неразпознати съставки не бива да изглеждат като добра оценка.
             askPhoto(Lang.t("Съставките в базата не са ясни"), Lang.t("Снимай съставките на опаковката и ще го оценя веднага. Следващия път е нужен само баркодът."));
         }
+        showAdditives(Additives.find(list(p, "additives_tags"), ingredients));
+        showNutrition(Nutrition.of(values, list(p, "categories_tags"), string(p, "product_name") + " " + string(p, "product_name_bg"), ingredients,
+                string(p, "nutriscore_grade")));
         showIngredients(id, p);
         if (!p.optBoolean("from_photo") && (understood || !score.harmful.isEmpty())) {
             LinearLayout card = card(Color.WHITE);
@@ -537,10 +567,14 @@ public class MainActivity extends Activity {
     }
 
     private void showScore(Score score) {
-        boolean good = score.value >= 75 && score.harmful.isEmpty();
+        boolean good = score.good();
         int color = good ? GREEN : score.value >= 50 ? AMBER : RED;
         LinearLayout card = card(Color.WHITE);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView heading = text(Lang.t("Оценка за вредни съставки"), 16, MUTED, true);
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(0, 0, 0, dp(10));
+        card.addView(heading);
         TextView number = text(String.valueOf(score.value), 60, Color.WHITE, true);
         number.setGravity(Gravity.CENTER);
         number.setBackground(round(color, 70));
@@ -549,7 +583,7 @@ public class MainActivity extends Activity {
         words.setGravity(Gravity.CENTER);
         words.setPadding(0, dp(10), 0, 0);
         card.addView(words);
-        TextView scale = text(Lang.t("от 0 до 100"), 14, MUTED, false);
+        TextView scale = text(Lang.t(score.capped ? "Най-много 49 от 100, защото има съставка с висок риск" : "от 0 до 100"), 14, MUTED, false);
         scale.setGravity(Gravity.CENTER);
         card.addView(scale);
     }
@@ -579,6 +613,53 @@ public class MainActivity extends Activity {
             line.setPadding(0, dp(12), 0, 0);
             card.addView(line);
         }
+    }
+
+    private void showAdditives(List<Additives.Entry> additives) {
+        if (additives.isEmpty()) return;
+        LinearLayout card = card(Color.WHITE);
+        card.addView(text(Lang.t("Добавки (Е-номера)"), 18, TEXT, true));
+        for (Additives.Entry entry : additives) {
+            int color = entry.level == 'r' ? RED : entry.level == 'y' ? AMBER : entry.level == 'g' ? GREEN : MUTED;
+            LinearLayout row = new LinearLayout(this);
+            row.setPadding(0, dp(8), 0, 0);
+            TextView dot = text("●", 18, color, true);
+            dot.setPadding(0, 0, dp(10), 0);
+            row.addView(dot);
+            String name = entry.level == '?' ? Lang.t("няма я в нашия списък") : entry.name;
+            row.addView(text(entry.code + " " + name, 16, entry.level == 'r' ? RED : TEXT, entry.level == 'r'), new LinearLayout.LayoutParams(0, -2, 1));
+            card.addView(row);
+        }
+        TextView legend = text(Lang.t("Червено: рискова. Оранжево: съмнителна или в големи количества. Зелено: без известен проблем при обичайна употреба."), 13, MUTED, false);
+        legend.setPadding(0, dp(12), 0, 0);
+        card.addView(legend);
+    }
+
+    /** Втора, отделна оценка: колко полезна е храната според хранителните ѝ стойности. */
+    private void showNutrition(Nutrition nutrition) {
+        LinearLayout card = card(Color.WHITE);
+        if (nutrition == null) {
+            card.addView(text(Lang.t("Полезност"), 18, TEXT, true));
+            TextView line = text(Lang.t("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна."), 15, TEXT, false);
+            line.setPadding(0, dp(6), 0, 0);
+            card.addView(line);
+            secondary(card, "Снимай таблицата", this::takePhoto);
+            return;
+        }
+        int color = nutrition.value >= 65 ? GREEN : nutrition.value >= 45 ? AMBER : RED;
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(text(Lang.t("Полезност"), 18, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView number = text(String.valueOf(nutrition.value), 24, Color.WHITE, true);
+        number.setGravity(Gravity.CENTER);
+        number.setBackground(round(color, 28));
+        row.addView(number, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        card.addView(row);
+        if (!nutrition.good.isEmpty()) card.addView(text(Lang.t("Плюс:") + " " + TextUtils.join(", ", nutrition.good), 15, GREEN, true));
+        if (!nutrition.bad.isEmpty()) card.addView(text(Lang.t("Минус:") + " " + TextUtils.join(", ", nutrition.bad), 15, RED, true));
+        TextView note = text(Lang.t("От 0 до 100, по формулата на Nutri-Score за 100 г.") + (nutrition.noFibre ? " " + Lang.t("Фибрите не са посочени.") : ""), 13, MUTED, false);
+        note.setPadding(0, dp(8), 0, 0);
+        card.addView(note);
     }
 
     /** Показва съставките веднага; ако са на друг език, ги превежда сам и ги подменя. */
