@@ -109,6 +109,9 @@ final class Lang {
         ENGLISH.put("Червено: рискова. Оранжево: съмнителна или в големи количества. Зелено: без известен проблем при обичайна употреба.", "Red: risky. Orange: questionable or only in large amounts. Green: no known problem in normal use.");
         ENGLISH.put("Полезност", "Nutritional quality");
         ENGLISH.put("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна.", "No data on calories, protein and the other values. Photograph the nutrition table to calculate it.");
+        ENGLISH.put("Чета таблицата…", "Reading the table…");
+        ENGLISH.put("Таблицата не се чете добре", "The table is hard to read");
+        ENGLISH.put("Снимай само хранителната информация на 100 г: отблизо, на светло и без отблясъци. Трябва да се виждат и думите, и числата.", "Photograph only the nutrition facts per 100 g: up close, in good light and without glare. Both the words and the numbers must be visible.");
         ENGLISH.put("Снимай таблицата", "Photograph the nutrition table");
         ENGLISH.put("Плюс:", "Plus:");
         ENGLISH.put("Минус:", "Minus:");

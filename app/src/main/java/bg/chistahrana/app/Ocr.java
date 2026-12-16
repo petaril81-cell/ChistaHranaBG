@@ -83,6 +83,9 @@ final class Ocr {
         /** Има ли в текста заглавие „Съставки“ на някой език. */
         boolean started(String text);
 
+        /** Има ли заглавие на списък със съставки. */
+        boolean ingredients(String text);
+
         /** Прочетен ли е списъкът докрай. */
         boolean finished(String text);
     }
@@ -95,6 +98,33 @@ final class Ocr {
         String blocks = "";
         /** Текстът ред по ред през цялата ширина, за таблицата с хранителните стойности. */
         String rows = "";
+        /** Всяко прочетено парче с мястото му, за да се свържат числата в таблица с надписите им. */
+        final List<Cell> cells = new ArrayList<>();
+        /** Хранителните стойности по реда в Table; null, ако няма таблица. */
+        double[] table;
+    }
+
+    static final class Cell {
+        final String text;
+        final double confidence;
+        /** Център, посока на писане и размери в пиксели от снимката. */
+        final double x;
+        final double y;
+        final double ux;
+        final double uy;
+        final double width;
+        final double height;
+
+        private Cell(Line line) {
+            text = line.text;
+            confidence = line.confidence;
+            x = line.x;
+            y = line.y;
+            ux = line.ux;
+            uy = line.uy;
+            width = line.width;
+            height = line.height;
+        }
     }
 
     Result read(int[] pixels, int width, int height, Guide guide, ExecutorService threads) throws Exception {
@@ -108,10 +138,15 @@ final class Ocr {
             if (text.isEmpty()) text = textOnly(detect(0, 0, width, height, Math.min(1, FIRST_SIDE / (double) Math.max(width, height)), true));
             if (text.isEmpty()) return new Result();
             Attempt best = attempt(text, guide, false);
+            best.result.table = Table.read(best.result.cells, this::probe);
+            if (best.result.table != null && !best.ingredients) return best.result;
             if (!best.found || best.weak()) {
                 // При сянка, отблясък или слаб контраст се опитва още веднъж с изравнена светлина.
                 Attempt second = attempt(text, guide, true);
+                double[] table = best.result.table;
+                if (table == null) table = Table.read(second.result.cells, this::probe);
                 if (second.found && !best.found || second.found == best.found && second.amount() > best.amount() * 1.02) best = second;
+                best.result.table = table;
             }
             return best.result;
         } finally {
@@ -124,6 +159,8 @@ final class Ocr {
         /** Редовете от карето със съставките или всички прочетени, ако няма такова. */
         List<Line> lines = new ArrayList<>();
         boolean found;
+        /** Има ли заглавие „Съставки“, а не само таблица. */
+        boolean ingredients;
 
         double amount() {
             return Ocr.amount(lines);
@@ -200,10 +237,24 @@ final class Ocr {
         }
         if (!attempt.found) attempt.lines = seen;
         attempt.result.blocks = blocks.toString();
+        attempt.ingredients = guide.ingredients(attempt.result.blocks);
         StringBuilder table = new StringBuilder();
         for (List<Line> row : rows(seen)) table.append(rowText(row)).append('\n');
         attempt.result.rows = table.toString();
+        for (Line line : seen) attempt.result.cells.add(new Cell(line));
         return attempt;
+    }
+
+    private Cell probe(double x, double y, double ux, double uy, double width, double height, boolean enhance) throws Exception {
+        Line line = new Line();
+        line.x = x;
+        line.y = y;
+        line.ux = ux;
+        line.uy = uy;
+        line.width = width;
+        line.height = height;
+        recognize(line, enhance, 0);
+        return new Cell(line);
     }
 
     private void recognizeAll(List<Line> lines) throws Exception {
@@ -237,7 +288,7 @@ final class Ocr {
         // Всичко, което е близо до дълъг ред, се пази.
         List<Line> longLines = new ArrayList<>();
         for (Line line : lines) if (line.width / line.height >= Math.min(5, most * 0.6)) longLines.add(line);
-        // Таблица има къси числа далеч вдясно от надписа, затова по дължина важи обхватът на всички дълги редове.
+        // Таблица има къси числа далеч встрани от надписа, затова по дължина се търси до още един обхват на дългите редове.
         double[] from = new double[longLines.size()];
         double[] to = new double[longLines.size()];
         for (int i = 0; i < from.length; i++) {
@@ -256,7 +307,8 @@ final class Ocr {
                 double dx = line.x - other.x;
                 double dy = line.y - other.y;
                 double along = dx * other.ux + dy * other.uy;
-                boolean close = along > from[i] - reach && along < to[i] + reach
+                double span = line.width > 1.3 * line.height ? to[i] - from[i] : 0;
+                boolean close = along > from[i] - reach - span && along < to[i] + reach + span
                         && Math.abs(-dx * other.uy + dy * other.ux) < other.height / 2 + reach;
                 if (!close || line.height > 2.5 * other.height || other.height > 2.5 * line.height) continue;
                 text.add(line);

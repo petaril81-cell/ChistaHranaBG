@@ -77,6 +77,8 @@ public class MainActivity extends Activity {
     /** Продуктът на екрана и неговият баркод, за да не се тегли пак след снимка. */
     private JSONObject current;
     private String currentCode = "";
+    /** Поискана е снимка на таблицата, а не на съставките. */
+    private boolean table;
     /** Номер на последното сканиране: закъснели отговори за предишен продукт се пренебрегват. */
     private int requestId = 0;
 
@@ -84,7 +86,10 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         Lang.load(this);
-        if (state != null) barcode = state.getString("barcode", "");
+        if (state != null) {
+            barcode = state.getString("barcode", "");
+            table = state.getBoolean("table");
+        }
         buildScreen();
         if (!barcode.isEmpty()) loadProduct();
     }
@@ -93,6 +98,7 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("barcode", barcode);
+        state.putBoolean("table", table);
     }
 
     @Override
@@ -310,6 +316,16 @@ public class MainActivity extends Activity {
     }
 
     private void takePhoto() {
+        table = false;
+        openCamera();
+    }
+
+    private void takeTable() {
+        table = true;
+        openCamera();
+    }
+
+    private void openCamera() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
             return;
@@ -332,11 +348,12 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] granted) {
         super.onRequestPermissionsResult(request, permissions, granted);
-        if (request == CAMERA_REQUEST && granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED) takePhoto();
+        if (request == CAMERA_REQUEST && granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED) openCamera();
     }
 
     private void readPhoto() {
-        final int id = begin(Lang.t("Чета съставките…"));
+        final int id = begin(Lang.t(table ? "Чета таблицата…" : "Чета съставките…"));
+        final boolean wantsTable = table;
         final String code = barcode;
         JSONObject before = saved(code);
         // При втора снимка се допълва вече запазеното, напр. таблицата след съставките.
@@ -347,8 +364,8 @@ public class MainActivity extends Activity {
             String seen = "";
             try (InputStream in = new FileInputStream(photo())) {
                 Label label = LabelReader.read(this, LabelReader.bytes(in));
-                seen = label.ingredients;
-                if (label.clear()) {
+                seen = wantsTable ? label.all : label.ingredients;
+                if (!wantsTable && label.clear()) {
                     title = "Не разпознах достатъчно съставки";
                     JSONObject read = fromLabel(label);
                     if (estimate(read).usable()) {
@@ -364,6 +381,7 @@ public class MainActivity extends Activity {
                         getSharedPreferences("labels", Context.MODE_PRIVATE).edit().putString(code, read.toString()).apply();
                     }
                 }
+                if (wantsTable) title = "Таблицата не се чете добре";
                 if (!title.isEmpty() && label.values() >= 3) {
                     // Снимана е таблицата с хранителните стойности, а не съставките.
                     JSONObject table = new JSONObject();
@@ -389,7 +407,14 @@ public class MainActivity extends Activity {
                     loadProduct();
                     return;
                 }
-                askPhoto(Lang.t(problem), Lang.t("Снимай само съставките: отблизо, на светло, без отблясъци и изчакай камерата да фокусира."));
+                if (wantsTable) {
+                    LinearLayout card = card(Color.WHITE);
+                    card.addView(text(Lang.t(problem), 19, TEXT, true));
+                    card.addView(text(Lang.t("Снимай само хранителната информация на 100 г: отблизо, на светло и без отблясъци. Трябва да се виждат и думите, и числата."), 16, TEXT, false));
+                    secondary(card, "Снимай таблицата", this::takeTable);
+                } else {
+                    askPhoto(Lang.t(problem), Lang.t("Снимай само съставките: отблизо, на светло, без отблясъци и изчакай камерата да фокусира."));
+                }
                 secondary(results, "Назад към продукта", this::loadProduct);
                 if (!text.isEmpty()) card(Color.WHITE).addView(text(Lang.t("Прочетох:") + " " + text, 14, MUTED, false));
             });
@@ -438,7 +463,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/3.8 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/3.9 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -643,7 +668,7 @@ public class MainActivity extends Activity {
             TextView line = text(Lang.t("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна."), 15, TEXT, false);
             line.setPadding(0, dp(6), 0, 0);
             card.addView(line);
-            secondary(card, "Снимай таблицата", this::takePhoto);
+            secondary(card, "Снимай таблицата", this::takeTable);
             return;
         }
         int color = nutrition.value >= 65 ? GREEN : nutrition.value >= 45 ? AMBER : RED;

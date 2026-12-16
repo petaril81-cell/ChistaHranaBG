@@ -20,6 +20,16 @@ final class Label {
             + "mo[żz]e zawiera[ćc]|warto[śs][ćc] od[żz]yw|m[ůu][žz]e obsahovat|m[ôo][žz]e obsahova[ťt]|v[ýy][žz]ivov|может содержать|пищевая ценность|продукти от тях|"
             // Три алергена подред са от „може да съдържа следи от…“, дори началото да не се чете.
             + "(?:(?:яйца|фъстъци|ядки|сусам|лупина?|синап|горчица|целина|соя|мляко)[, ]+(?:и )?){2}(?:яйца|фъстъци|ядки|сусам|лупина?|синап|горчица|целина)|\\p{IsGreek}{4,}").replace(" ", "\\s+"), FLAGS);
+    /** Имената на стойностите в таблицата на различни езици. */
+    static final String SUGARS = "захари|sugars?|zucker|sucres|az[úu]cares|zuccheri|zaharuri|cukry|cukrov|šećeri|шеќери|сахар[а]?";
+    static final String SATURATED = "наситени|saturates?|saturated|ges[äa]ttigte|satur[ée]s|saturadas|saturi|saturate|satura[țt]i|nasycone|nasycen[ée]|nas[ýy]ten[ée]|zasi[ćc]ene|заситени";
+    static final String SALT = "сол|salt|salz|sel|sal|sale|sare|s[óo]l|s[ůu]l|so[ľl]";
+    static final String PROTEINS = "белтъчини|белтъци|протеини?|proteins?|eiwei[ßs]+|prot[ée]ines|prote[íi]nas|proteine|proteiny|bia[łl]ko|b[íi]lkoviny|bielkoviny|proteini|белковини";
+    static final String FIBRE = "влакнини|фибри|fib(?:re|er)s?|ballaststoffe|b[łl]onnik|vl[áa]knina|fibra";
+    static final String FAT = "мазнини|fat|fats|fett|tuky|tłuszcz|gr[ăa]simi|mati[èe]res grasses|grasas|grassi|masti|масти";
+    static final String CARBS = "въглехидрати|въгле|carbohydrates?|kohlenhydrate|w[ęe]glowodany|sacharidy|glucides?|carboidrati|hidratos|јаглехидрати";
+    static final String POLYOLS = "полиоли|polyols?|poliole|polyole|mehrwertige";
+    private static final String[] VALUES = {SUGARS, SATURATED, SALT, PROTEINS, FIBRE, FAT, CARBS, POLYOLS, "kj|kcal|енергия|energy|energie|energia"};
     /** Производител, телефон, сайт и дълги номера, попаднали между съставките. */
     private static final Pattern NOISE = Pattern.compile("произведено\\s+в\\s+българия|(?:produced|made)\\s+in\\s+bulgaria\\.?|"
             + "(?:тел|tel|phone|факс|fax)\\s*[.:]+\\s*[+\\d][\\d\\s/()-]{5,},?|\\+359[\\d\\s/()-]{6,},?|(?:https?://)?www\\.[\\w.-]+|"
@@ -46,6 +56,11 @@ final class Label {
         @Override
         public boolean started(String text) {
             return ANY.matcher(letters(text)).find() || TABLE.matcher(text).find();
+        }
+
+        @Override
+        public boolean ingredients(String text) {
+            return ANY.matcher(letters(text)).find();
         }
 
         @Override
@@ -96,6 +111,8 @@ final class Label {
     /** Намерена ли е думата „Съставки“. */
     boolean titled;
     boolean drink;
+    /** Целият прочетен текст, ред по ред. */
+    final String all;
     double sugars = Double.NaN;
     double saturated = Double.NaN;
     double salt = Double.NaN;
@@ -106,12 +123,18 @@ final class Label {
 
     Label(Ocr.Result recognized) {
         String rows = letters(recognized.rows);
-        sugars = amount(rows, "захари|sugars?|zucker|sucres|az[úu]cares|zuccheri|zaharuri|cukry", 100);
-        saturated = amount(rows, "наситени(?: мастни киселини| мазнини)?|saturates?|saturated(?: fat)?|ges[äa]ttigte fetts[äa]uren|satur[ée]s|saturadas|saturi|saturate|nasycone", 100);
-        salt = amount(rows, "сол|salt|salz|sel|sal|sale|sare|s[óo]l|s[ůu]l", 100);
-        proteins = amount(rows, "белтъчини|белтъци|протеини?|proteins?|eiwei[ßs]+|prot[ée]ines|prote[íi]nas|proteine|proteiny|bia[łl]ko|b[íi]lkoviny|proteini", 100);
-        fibre = amount(rows, "(?:хранителни )?(?:влакнини|фибри)|(?:dietary )?fib(?:re|er)s?|ballaststoffe|fibres alimentaires|b[łl]onnik|vl[áa]knina", 100);
-        energy = energy(rows);
+        all = rows.replace(String.valueOf(Ocr.UNCLEAR), "").replaceAll("\\s+", " ").trim();
+        double[] text = {energy(rows), amount(rows, FAT), amount(rows, SATURATED), amount(rows, CARBS), amount(rows, SUGARS),
+                amount(rows, POLYOLS), amount(rows, FIBRE), amount(rows, PROTEINS), amount(rows, SALT)};
+        double[] values = better(recognized.table, text);
+        if (values != null) {
+            energy = values[Table.ENERGY];
+            sugars = values[Table.SUGARS];
+            saturated = values[Table.SATURATED];
+            salt = values[Table.SALT];
+            proteins = values[Table.PROTEINS];
+            fibre = values[Table.FIBRE];
+        }
         drink = Pattern.compile("100\\s?(?:мл|ml)(?!\\p{L})", FLAGS).matcher(rows).find();
 
         String best = "";
@@ -170,6 +193,20 @@ final class Label {
         ingredients = correct(best);
     }
 
+    /** Избира четенето, при което сметката с енергията излиза; null, ако и двете са с видима грешка. */
+    private static double[] better(double[] table, double[] text) {
+        int first = table == null ? 0 : Table.sound(table);
+        int second = Table.sound(text);
+        if (first == 0 && second == 0) return null;
+        return first > second || first == second && count(table) >= count(text) ? table : text;
+    }
+
+    private static int count(double[] values) {
+        int count = 0;
+        for (double value : values) if (!Double.isNaN(value)) count++;
+        return count;
+    }
+
     /** Колко от стойностите в таблицата са прочетени. */
     int values() {
         int count = 0;
@@ -177,7 +214,7 @@ final class Label {
         return count;
     }
 
-    private static double energy(String rows) {
+    static double energy(String rows) {
         Matcher joules = Pattern.compile("(?<![\\d.,])(\\d{1,2}\\s\\d{3}|\\d{2,4})(?:[.,]\\d)?\\s*(?:kj|кдж)", FLAGS).matcher(rows);
         double value = Double.NaN;
         if (joules.find()) value = Double.parseDouble(joules.group(1).replaceAll("\\s", ""));
@@ -200,7 +237,7 @@ final class Label {
     }
 
     /** Поправя смесени латински и кирилски букви в една дума. */
-    private static String letters(String text) {
+    static String letters(String text) {
         Matcher word = Pattern.compile("\\p{L}+").matcher(text);
         StringBuffer out = new StringBuffer();
         while (word.find()) {
@@ -282,15 +319,24 @@ final class Label {
         return row[b.length()];
     }
 
-    /** Първото число в грамове след името; NaN, ако липсва или е невъзможно. */
-    private static double amount(String rows, String name, double most) {
-        Matcher matcher = Pattern.compile("(?<!\\p{L})(?:" + name + ")(?!\\p{L})[\\s:.,/*-]*(?:\\p{L}+[\\s:./*-]+)?[<≤]?\\s*(\\d{1,2}(?:[.,]\\d{1,3})?)\\s*(?:г|g|д|гр)(?!\\p{L})",
-                FLAGS).matcher(rows);
-        if (!matcher.find()) return Double.NaN;
-        String number = matcher.group(1).replace(',', '.');
-        // "045" е "0,45" с изгубена запетая.
-        if (number.matches("0\\d.*")) return Double.NaN;
-        double value = Double.parseDouble(number);
-        return value <= most ? value : Double.NaN;
+    /**
+     * Първото число в грамове след името; NaN, ако липсва или е невъзможно. Между тях може да е същото име на други езици
+     * („Protein/Белтъчини/Białko: 5,1 g“), но не и името на друга стойност.
+     */
+    private static double amount(String rows, String name) {
+        Matcher matcher = Pattern.compile("(?<!\\p{L})(?:" + name + ")(?!\\p{L})([^\\d]{0,110}?)(\\d{1,2}(?:[.,]\\d{1,3})?)\\s*(?:г|g|д|гр)(?!\\p{L})", FLAGS).matcher(rows);
+        while (matcher.find()) {
+            String between = matcher.group(1);
+            boolean other = false;
+            for (String value : VALUES) {
+                other |= !value.equals(name) && Pattern.compile("(?<!\\p{L})(?:" + value + ")(?!\\p{L})", FLAGS).matcher(between).find();
+            }
+            if (other) continue;
+            String number = matcher.group(2).replace(',', '.');
+            // "045" е "0,45" с изгубена запетая.
+            if (number.matches("0\\d.*")) continue;
+            return Double.parseDouble(number);
+        }
+        return Double.NaN;
     }
 }
