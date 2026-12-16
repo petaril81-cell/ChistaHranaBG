@@ -23,7 +23,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       # Моделите за четене на етикети (PP-OCRv5, Apache 2.0) се вграждат в приложението; проверява се, че са точно очакваните.
       - name: Download label models
@@ -53,20 +53,47 @@ jobs:
           if [ -z "$key" ]; then echo "::error::The SIGNING_KEY secret is missing"; exit 1; fi
           printf %s "${key#*:}" | base64 -d > "$RUNNER_TEMP/key.p12"
 
-      - name: Build APK
+      - name: Build APK and bundle
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           SIGNING_FILE: ${{ runner.temp }}/key.p12
-        run: gradle assembleRelease
+        run: gradle assembleRelease bundleRelease
 
       - name: Name and check APK
         run: |
           rm -f "$RUNNER_TEMP/key.p12"
           cp app/build/outputs/apk/release/app-release.apk "Pure Food.apk"
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "Pure Food.apk" | grep SHA-256
+          cp app/build/outputs/bundle/release/app-release.aab "Pure Food.aab"
+
+      # Изискванията на магазините: Android 16, 64 бита и библиотеки за страници от 16 KB.
+      - name: Check store requirements
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump badging "Pure Food.apk" | grep -E "^package|targetSdk|uses-permission|native-code"
+          python3 - <<'CHECK'
+          import struct, sys, zipfile
+          bad = []
+          for name in zipfile.ZipFile("Pure Food.apk").namelist():
+              if not name.endswith(".so"): continue
+              data = zipfile.ZipFile("Pure Food.apk").read(name)
+              if data[4] != 2: continue
+              start, = struct.unpack_from("<Q", data, 32)
+              size, count = struct.unpack_from("<HH", data, 54)
+              aligns = [struct.unpack_from("<Q", data, start + i * size + 48)[0] for i in range(count) if struct.unpack_from("<I", data, start + i * size)[0] == 1]
+              print(name, min(aligns))
+              if min(aligns) < 16384: bad.append(name)
+          if bad: sys.exit("::error::Not ready for 16 KB pages: " + ", ".join(bad))
+          CHECK
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Pure Food
           path: Pure Food.apk
+
+      - name: Upload bundle for Google Play
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pure Food Google Play
+          path: Pure Food.aab

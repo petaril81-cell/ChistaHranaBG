@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
             }
         }
         buildScreen();
-        if (!barcode.isEmpty()) loadProduct();
+        if (barcode.isEmpty()) showAboutLink(); else loadProduct();
     }
 
     @Override
@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
         language.setOnClickListener(v -> {
             Lang.change(this);
             buildScreen();
-            if (!barcode.isEmpty()) loadProduct();
+            if (barcode.isEmpty()) showAboutLink(); else loadProduct();
         });
         top.addView(language, new LinearLayout.LayoutParams(dp(56), dp(48)));
         header.addView(top);
@@ -308,8 +308,13 @@ public class MainActivity extends Activity {
         String source = TranslateLanguage.fromLanguageTag(label.language);
         if (label.language.equals("bg") || label.language.equals("en") || source == null) return product;
         // Пресмятането познава български и английски, затова другите езици първо се превеждат.
-        Translator english = Translation.getClient(new TranslatorOptions.Builder()
-                .setSourceLanguage(source).setTargetLanguage(TranslateLanguage.ENGLISH).build());
+        Translator english;
+        try {
+            english = Translation.getClient(new TranslatorOptions.Builder()
+                    .setSourceLanguage(source).setTargetLanguage(TranslateLanguage.ENGLISH).build());
+        } catch (RuntimeException e) {
+            return product;
+        }
         try {
             Tasks.await(english.downloadModelIfNeeded(), 90, TimeUnit.SECONDS);
             product.put("ingredients_text_en",
@@ -510,7 +515,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/4.8 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/4.9 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -598,6 +603,65 @@ public class MainActivity extends Activity {
                 12, MUTED, false);
         note.setPadding(dp(4), dp(14), dp(4), 0);
         results.addView(note);
+        // Лицензът на Open Food Facts иска посочване с връзка на всеки екран с техни данни.
+        TextView source = link(p.optBoolean("from_photo") && !p.optBoolean("also_in_database") ? "Open Food Facts" : "© Open Food Facts contributors (ODbL)",
+                barcode.isEmpty() ? "https://world.openfoodfacts.org" : "https://world.openfoodfacts.org/product/" + barcode);
+        results.addView(source);
+        showAboutLink();
+    }
+
+    // ---------- За приложението ----------
+
+    private void showAboutLink() {
+        TextView about = text(Lang.t("Поверителност и източници"), 14, GREEN, true);
+        about.setGravity(Gravity.CENTER);
+        about.setPadding(0, dp(18), 0, dp(12));
+        about.setOnClickListener(v -> showAbout());
+        results.addView(about);
+    }
+
+    private void showAbout() {
+        requestId++;
+        results.removeAllViews();
+        LinearLayout privacy = card(Color.WHITE);
+        privacy.addView(text(Lang.t("Поверителност"), 19, TEXT, true));
+        paragraph(privacy, "Снимките се четат само на телефона и не се изпращат никъде. Снимани продукти се пазят на телефона, докато не изтриеш приложението.");
+        paragraph(privacy, "При сканиране баркодът се изпраща до Open Food Facts, а при американски и канадски продукти и до USDA, за да се намерят данните. Няма регистрация, реклами и проследяване от нас.");
+        paragraph(privacy, "За превод на съставките се ползва Google ML Kit. Преводът става на телефона, но езикът се тегли от Google, който може да събира технически данни за работата на услугата.");
+        privacy.addView(link(Lang.t("Цялата политика за поверителност"), "https://petaril81-cell.github.io/ChistaHranaBG/privacy.html"));
+        LinearLayout sources = card(Color.WHITE);
+        sources.addView(text(Lang.t("Източници"), 19, TEXT, true));
+        paragraph(sources, "Данните за продуктите са от Open Food Facts, по лиценза Open Database License, а снимките им по CC BY-SA. Допълват се от USDA FoodData Central.");
+        sources.addView(link("Open Food Facts", "https://world.openfoodfacts.org/terms-of-use"));
+        sources.addView(link("USDA FoodData Central", "https://fdc.nal.usda.gov"));
+        paragraph(sources, "Полезността се смята по публичен европейски алгоритъм от 2023 г. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.");
+        paragraph(sources, "Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.");
+        LinearLayout health = card(Color.WHITE);
+        health.addView(text(Lang.t("Не е медицински съвет"), 19, TEXT, true));
+        paragraph(health, "Оценките са ориентировъчни и може да съдържат грешки. Приложението не поставя диагнози и не замества лекар или диетолог. При алергия, заболяване или бременност винаги чети етикета и питай лекар.");
+        secondary(results, barcode.isEmpty() ? "Затвори" : "Назад към продукта", () -> {
+            results.removeAllViews();
+            if (barcode.isEmpty()) showAboutLink(); else loadProduct();
+        });
+    }
+
+    private void paragraph(LinearLayout card, String words) {
+        TextView line = text(Lang.t(words), 15, TEXT, false);
+        line.setPadding(0, dp(8), 0, 0);
+        card.addView(line);
+    }
+
+    private TextView link(String label, String address) {
+        TextView link = text(label, 14, GREEN, true);
+        link.setPadding(dp(4), dp(10), dp(4), dp(6));
+        link.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
+            } catch (ActivityNotFoundException e) {
+                // Без браузър връзката просто не се отваря.
+            }
+        });
+        return link;
     }
 
     private static String level(JSONObject levels, String key, double amount, boolean drink) {
@@ -762,7 +826,7 @@ public class MainActivity extends Activity {
         if (!nutrition.bad.isEmpty()) card.addView(centered(Lang.t("Минус:") + " " + TextUtils.join(", ", nutrition.bad), 15, RED, true));
         card.addView(centered(Lang.t("от 0 до 100"), 14, MUTED, false));
         card.addView(centered(Lang.t("По-високото число е по-добре"), 15, TEXT, true));
-        TextView note = centered(Lang.t("По формулата на Nutri-Score за 100 г.") + (nutrition.noFibre ? " " + Lang.t("Фибрите не са посочени.") : ""), 13, MUTED, false);
+        TextView note = centered(Lang.t("По хранителните стойности за 100 г.") + (nutrition.noFibre ? " " + Lang.t("Фибрите не са посочени.") : ""), 13, MUTED, false);
         note.setPadding(0, dp(8), 0, 0);
         card.addView(note);
         LinearLayout details = details(card);
@@ -820,13 +884,20 @@ public class MainActivity extends Activity {
         card.addView(body);
         String source = TranslateLanguage.fromLanguageTag(language);
         if (language.equals(wanted) || source == null) return;
-        Translator current = Translation.getClient(new TranslatorOptions.Builder()
+        Translator current;
+        try {
+            current = Translation.getClient(new TranslatorOptions.Builder()
                 .setSourceLanguage(source)
                 .setTargetLanguage(Lang.english ? TranslateLanguage.ENGLISH : TranslateLanguage.BULGARIAN)
                 .build());
+        } catch (RuntimeException e) {
+            // На телефони без услугите на Google преводът може да липсва: остава оригиналът.
+            return;
+        }
         translator = current;
-        current.downloadModelIfNeeded()
-                .onSuccessTask(done -> current.translate(shown.toLowerCase(Locale.ROOT)))
+        final Translator ready = current;
+        ready.downloadModelIfNeeded()
+                .onSuccessTask(done -> ready.translate(shown.toLowerCase(Locale.ROOT)))
                 .addOnSuccessListener(translated -> {
                     if (id == requestId) body.setText(translated);
                 });

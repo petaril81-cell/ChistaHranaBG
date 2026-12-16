@@ -113,8 +113,8 @@ final class Lang {
         ENGLISH.put("Снимай таблицата пак, останалото вече е запазено.", "Photograph the table again, the rest is already saved.");
         ENGLISH.put("Био производство", "Organic");
         ENGLISH.put("био производство", "organic");
-        ENGLISH.put("Био производство: +10 точки, най-много до 100. Бонусът е избор на приложението, не е част от Nutri-Score.",
-                "Organic: +10 points, up to 100 at most. The bonus is this app's own choice, not part of Nutri-Score.");
+        ENGLISH.put("Био производство: +10 точки, най-много до 100. Бонусът е избор на приложението, не е част от алгоритъма.",
+                "Organic: +10 points, up to 100 at most. The bonus is this app's own choice, not part of the algorithm.");
         ENGLISH.put("Камерата не е разрешена", "The camera is not allowed");
         ENGLISH.put("За да снимаш опаковката, отвори настройките → Разрешения → Камера и я разреши.", "To photograph the pack, open settings → Permissions → Camera and allow it.");
         ENGLISH.put("Отвори настройките", "Open settings");
@@ -124,7 +124,7 @@ final class Lang {
         ENGLISH.put("Снимай таблицата", "Photograph the nutrition table");
         ENGLISH.put("Плюс:", "Plus:");
         ENGLISH.put("Минус:", "Minus:");
-        ENGLISH.put("По формулата на Nutri-Score за 100 г.", "Based on the Nutri-Score formula per 100 g.");
+        ENGLISH.put("По хранителните стойности за 100 г.", "Based on the nutrition facts per 100 g.");
         ENGLISH.put("Фибрите не са посочени.", "Fibre is not stated.");
         ENGLISH.put("Как е оценено?", "How is this scored?");
         ENGLISH.put("Начало, преди минусите и плюсовете", "Start, before minuses and pluses");
@@ -133,7 +133,7 @@ final class Lang {
         ENGLISH.put("Белтъчини", "Protein");
         ENGLISH.put("Фибри", "Fibre");
         ENGLISH.put("Плодове и зеленчуци", "Fruit and vegetables");
-        ENGLISH.put("За този продукт е взета готовата оценка Nutri-Score от базата.", "This product uses the ready-made Nutri-Score grade from the database.");
+        ENGLISH.put("За този продукт е взета готовата оценка от базата.", "This product uses the ready-made grade from the database.");
         ENGLISH.put("По-високото число е по-добре", "A higher number is better");
         ENGLISH.put("По-ниското число е по-добре", "A lower number is better");
         ENGLISH.put("Всеки продукт започва от", "Every product starts at");
@@ -147,11 +147,30 @@ final class Lang {
         ENGLISH.put("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.",
                 "Calories, sugars, saturated fat and salt lower the score. Protein, fibre, fruit and vegetables raise it.");
         ENGLISH.put("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.", "100 is best, 0 is worst: 65 and up is good, 45 to 64 is average, below 45 is poor.");
+        ENGLISH.put("Поверителност и източници", "Privacy and sources");
+        ENGLISH.put("Поверителност", "Privacy");
+        ENGLISH.put("Снимките се четат само на телефона и не се изпращат никъде. Снимани продукти се пазят на телефона, докато не изтриеш приложението.",
+                "Photos are read only on the phone and are never sent anywhere. Photographed products stay on the phone until you delete the app.");
+        ENGLISH.put("При сканиране баркодът се изпраща до Open Food Facts, а при американски и канадски продукти и до USDA, за да се намерят данните. Няма регистрация, реклами и проследяване от нас.",
+                "When you scan, the barcode is sent to Open Food Facts, and for US and Canadian products also to USDA, to find the data. There is no sign-up, no ads and no tracking by us.");
+        ENGLISH.put("За превод на съставките се ползва Google ML Kit. Преводът става на телефона, но езикът се тегли от Google, който може да събира технически данни за работата на услугата.",
+                "Google ML Kit translates the ingredients. Translation happens on the phone, but the language is downloaded from Google, which may collect technical data about how the service works.");
+        ENGLISH.put("Цялата политика за поверителност", "Full privacy policy");
+        ENGLISH.put("Източници", "Sources");
+        ENGLISH.put("Данните за продуктите са от Open Food Facts, по лиценза Open Database License, а снимките им по CC BY-SA. Допълват се от USDA FoodData Central.",
+                "Product data comes from Open Food Facts under the Open Database License, and their photos under CC BY-SA. USDA FoodData Central fills some gaps.");
+        ENGLISH.put("Полезността се смята по публичен европейски алгоритъм от 2023 г. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.",
+                "Nutritional quality uses a public European algorithm from 2023. This app is not affiliated with or endorsed by its authors. The points for harmful ingredients are this app's own choice, informed by EFSA, IARC and WHO opinions.");
+        ENGLISH.put("Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.", "Text is read with PP-OCRv5 and ONNX Runtime, barcodes with ZXing.");
+        ENGLISH.put("Не е медицински съвет", "Not medical advice");
+        ENGLISH.put("Оценките са ориентировъчни и може да съдържат грешки. Приложението не поставя диагнози и не замества лекар или диетолог. При алергия, заболяване или бременност винаги чети етикета и питай лекар.",
+                "The scores are a guide and may contain mistakes. The app does not diagnose and does not replace a doctor or dietitian. If you have an allergy, an illness or are pregnant, always read the label and ask a doctor.");
+        ENGLISH.put("Затвори", "Close");
         ENGLISH.put("Водата получава 100.", "Water gets 100.");
         ENGLISH.put("Защо започва от 68: толкова получава напитка без нито един минус. Нагоре я вдигат белтъчините, фибрите и плодовете. Само водата получава 100.",
                 "Why it starts at 68: that is what a drink with no minuses gets. Protein, fibre and fruit raise it. Only water gets 100.");
         ENGLISH.put("Защо започва от 80, а не от 100: толкова получава храна без нито един минус. До 100 я вдигат белтъчините, фибрите, плодовете и зеленчуците.",
                 "Why it starts at 80 and not 100: that is what a food with no minuses gets. Protein, fibre, fruit and vegetables raise it up to 100.");
-        ENGLISH.put("Защо белтъчините са 0: при толкова много минуси формулата Nutri-Score не ги признава.", "Why protein is 0: with this many minuses the Nutri-Score formula does not count it.");
+        ENGLISH.put("Защо белтъчините са 0: при толкова много минуси формулата не ги признава.", "Why protein is 0: with this many minuses the formula does not count it.");
     }
 }
