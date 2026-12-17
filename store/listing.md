@@ -31,7 +31,7 @@
 ПРОСТО И ЛИЧНО
 • Без регистрация и реклами
 • Снимките не напускат телефона
-• Български и английски
+• 12 езика, сред тях български, английски, немски, испански и италиански
 
 Данните за продуктите са от Open Food Facts (лиценз ODbL) и USDA FoodData Central и може да са непълни. Оценките са ориентировъчни, не са медицински съвет и не заместват лекар или диетолог. При алергия винаги чети етикета.
 
@@ -57,11 +57,12 @@ WHAT YOU SEE
 • E-numbers coloured by risk
 • Sugar, salt and saturated fat
 • Palm oil, trans fats, nitrites, sulphites, colours and more
-• Ingredients translated into your language (English or Bulgarian)
+• Ingredients translated into your language
 
 SIMPLE AND PRIVATE
 • No sign-up, no ads
 • Photos never leave your phone
+• 12 languages, including English, Spanish, German, Italian and Arabic
 
 Product data comes from Open Food Facts (ODbL licence) and USDA FoodData Central and may be incomplete. The scores are a guide, not medical advice, and do not replace a doctor or dietitian. If you have an allergy, always read the label.
 
@@ -94,7 +95,7 @@ Product data comes from Open Food Facts (ODbL licence) and USDA FoodData Central
 | Xiaomi GetApps | Pure Food.apk | icon-512.png |
 | Huawei AppGallery | Pure Food.apk | icon-216.png |
 
-При Google Play App Signing избери да качиш **съществуващия ключ**, за да имат всички магазини един и същ подпис.
+При Google Play App Signing остави **ключа, който Google създава** (по подразбиране). Нашият ключ остава за качване и за другите магазини. Който има версията от GitHub, я маха преди да инсталира от Google Play.
 
 ## Снимки на екрана (прави се на телефона)
 
