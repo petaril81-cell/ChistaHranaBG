@@ -18,8 +18,8 @@ import java.util.Map;
 /** Език на приложението. Текстовете в кода са на български, тук е английският им вариант, а останалите са в assets/lang. */
 final class Lang {
     /** Кодовете и имената, както ги пише самият език. */
-    static final String[] CODES = {"bg", "en", "es", "de", "pl", "pt", "zh", "ja", "hi"};
-    static final String[] NAMES = {"Български", "English", "Español", "Deutsch", "Polski", "Português", "中文", "日本語", "हिन्दी"};
+    static final String[] CODES = {"bg", "en", "es", "de", "pl", "pt", "ru", "zh", "ja", "hi"};
+    static final String[] NAMES = {"Български", "English", "Español", "Deutsch", "Polski", "Português", "Русский", "中文", "日本語", "हिन्दी"};
     static String code = "bg";
     private static final Map<String, String> ENGLISH = new HashMap<>();
     private static Map<String, String> other = new HashMap<>();
@@ -62,7 +62,7 @@ final class Lang {
 
     /** Десетичният знак е запетая в тези езици. */
     static boolean comma() {
-        return "bg es de pl pt".contains(code);
+        return "bg es de pl pt ru".contains(code);
     }
 
     static String t(String bulgarian) {

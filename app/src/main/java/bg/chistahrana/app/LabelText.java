@@ -13,7 +13,7 @@ final class LabelText {
     private static final String[] NAMES = {
             "нитритна сол|натриев нитрит|sodium nitrite|curing salt", "калиев нитрит|potassium nitrite", "натриев нитрат|sodium nitrate", "калиев нитрат|potassium nitrate|saltpetre|saltpeter", "титанов диоксид|titanium dioxide",
             "тартразин|tartrazine|yellow 5(?!\\d)", "хинолиново жълто|quinoline yellow", "сънсет жълто|sunset yellow|yellow 6(?!\\d)", "кармоизин|азорубин|carmoisine|azorubine", "понсо|ponceau", "алура|allura red|red 40(?!\\d)",
-            "серен диоксид|sulphur dioxide|sulfur dioxide", "метабисулфит|metabisulphite|metabisulfite", "аспартам|aspartame", "фосфорна киселина|phosphoric acid", "дифосфат|diphosphate|pyrophosphate", "трифосфат|triphosphate|tripolyphosphate", "полифосфат|polyphosphate|hexametaphosphate",
+            "серен диоксид|сулфит|sulphur dioxide|sulfur dioxide", "метабисулфит|metabisulphite|metabisulfite", "аспартам|aspartame", "фосфорна киселина|phosphoric acid", "дифосфат|diphosphate|pyrophosphate", "трифосфат|triphosphate|tripolyphosphate", "полифосфат|polyphosphate|hexametaphosphate",
             "лецитин|lecithin", "лимонена киселина|citric acid", "натриев (?:би|хидроген)карбонат|сода бикарбонат|sodium bicarbonate|baking soda", "амониев (?:би|хидроген)?карбонат|ammonium (?:bi)?carbonate",
             "аскорбинова киселина|ascorbic acid", "млечна киселина|lactic acid", "калиев сорбат|potassium sorbate", "сорбинова киселина|sorbic acid", "натриев бензоат|sodium benzoate",
             "мононатриев глутамат|monosodium glutamate", "ксантан|xanthan", "гума гуар|гуарова гума|guar gum", "пектин|pectin", "карагенан|carrageenan", "калциев пропионат|calcium propionate",
@@ -26,7 +26,7 @@ final class LabelText {
 
     /** Маха изрази като "без палмово масло", за да не се отчетат като наличие. */
     static String positive(String text) {
-        return text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\p{L})(?:без|no|without|free from) [^,.;()]*", " ");
+        return Russian.words(text.toLowerCase(Locale.ROOT)).replaceAll("(?<!\\p{L})(?:без|no|without|free from) [^,.;()]*", " ");
     }
 
     static TreeSet<Integer> codes(String text) {

@@ -170,7 +170,7 @@ final class Estimate {
 
     /** От текст: посочените проценти се спазват, а останалото се разпределя по реда на изброяване. */
     static Estimate fromText(String text) {
-        return fromText(text, true);
+        return fromText(Russian.words(text), true);
     }
 
     /** whole е false за частите на подправка: там солта може да е и половината. */

@@ -30,12 +30,12 @@ final class Table {
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     /** Корените на думите хващат и слети или леко сгрешени надписи. */
     private static final Pattern[] NAMES = {
-            name("energetick[áa]|energetyczna|brennwert|valeur|valor energ[ée]tico", "енерг|energ"),
-            name(Label.FAT, "мазнин"), name(Label.SATURATED, "насит|киселин|saturat|sturat|ges[äa]ttigt"),
-            name(Label.CARBS, "въгле|carbohydr|kohlenhydr"), name(Label.SUGARS, "захар|sugars"),
-            name(Label.POLYOLS, "полиол|polyol|кои\\p{L}*\\s?пол"), name(Label.FIBRE, "влакнин"), name(Label.PROTEINS, "белт[ъь]|protein|рготе"), name(Label.SALT, null)};
+            name("energetick[áa]|energetyczna|brennwert|valeur|valor energ[ée]tico", "енерг|energ|энерг|калорийн"),
+            name(Label.FAT, "мазнин"), name(Label.SATURATED, "насит|насыщ|киселин|saturat|sturat|ges[äa]ttigt"),
+            name(Label.CARBS, "въгле|углевод|carbohydr|kohlenhydr"), name(Label.SUGARS, "захар|сахар|sugars"),
+            name(Label.POLYOLS, "полиол|polyol|кои\\p{L}*\\s?пол"), name(Label.FIBRE, "влакнин|волокна|клетчат"), name(Label.PROTEINS, "белт[ъь]|protein|рготе"), name(Label.SALT, null)};
     /** „От които“ без разчетена дума след него: след мазнините са наситените, след въглехидратите захарите и полиолите. */
-    private static final Pattern WHICH = Pattern.compile("o[ft]?\\s?which|от\\s?ко|om\\s?ko|davon|(?<!\\p{L})(?:dont|di cui|w tym|z toho|din care)(?!\\p{L})", FLAGS);
+    private static final Pattern WHICH = Pattern.compile("o[ft]?\\s?which|из\\s?них|в том числе|от\\s?ко|om\\s?ko|davon|(?<!\\p{L})(?:dont|di cui|w tym|z toho|din care)(?!\\p{L})", FLAGS);
     private static final int OF_WHICH = 9;
     private static final Pattern MERGED = Pattern.compile("\\p{L}{4,}[^\\d]*?(\\d{1,3}(?:[.,]\\d{1,2})?)\\s?([gг]?)[^\\p{L}\\d]*$");
     private static final Pattern NUMBER = Pattern.compile("^[^\\p{L}\\d]{0,3}(\\d{1,4})(?:\\s?[.,]\\s?(\\d{1,3}))?\\s*(\\p{L}{0,4})[^\\p{L}\\d]*$");

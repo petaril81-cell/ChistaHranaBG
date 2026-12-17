@@ -21,15 +21,15 @@ final class Label {
             // Три алергена подред са от „може да съдържа следи от…“, дори началото да не се чете.
             + "(?:(?:яйца|фъстъци|ядки|сусам|лупина?|синап|горчица|целина|соя|мляко)[, ]+(?:и )?){2}(?:яйца|фъстъци|ядки|сусам|лупина?|синап|горчица|целина)|\\p{IsGreek}{4,}").replace(" ", "\\s+"), FLAGS);
     /** Имената на стойностите в таблицата на различни езици. */
-    static final String SUGARS = "захари|sugars?|zucker|sucres|az[úu]cares|zuccheri|zaharuri|cukry|cukrov|šećeri|шеќери|сахар[а]?";
-    static final String SATURATED = "наситени|saturates?|saturated|ges[äa]ttigte|satur[ée]s|saturadas|saturi|saturate|satura[țt]i|nasycone|nasycen[ée]|nas[ýy]ten[ée]|zasi[ćc]ene|заситени";
-    static final String SALT = "сол|salt|salz|sel|sal|sale|sare|s[óo]l|s[ůu]l|so[ľl]";
-    static final String PROTEINS = "белтъчини|белтъци|протеини?|proteins?|eiwei[ßs]+|prot[ée]ines|prote[íi]nas|proteine|proteiny|bia[łl]ko|b[íi]lkoviny|bielkoviny|proteini|белковини";
-    static final String FIBRE = "влакнини|фибри|fib(?:re|er)s?|ballaststoffe|b[łl]onnik|vl[áa]knina|fibra";
-    static final String FAT = "мазнини|fat|fats|fett|tuky|tłuszcz|gr[ăa]simi|mati[èe]res grasses|grasas|grassi|masti|масти";
-    static final String CARBS = "въглехидрати|въгле|carbohydrates?|kohlenhydrate|w[ęe]glowodany|sacharidy|glucides?|carboidrati|hidratos|јаглехидрати";
+    static final String SUGARS = "захари|sugars?|zucker|sucres|az[úu]cares|zuccheri|zaharuri|cukry|cukrov|šećeri|шеќери|сахара?|сахаров";
+    static final String SATURATED = "наситени|saturates?|saturated|ges[äa]ttigte|satur[ée]s|saturadas|saturi|saturate|satura[țt]i|nasycone|nasycen[ée]|nas[ýy]ten[ée]|zasi[ćc]ene|заситени|насыщенны[ехй]|насыщенных";
+    static final String SALT = "сол|salt|salz|sel|sal|sale|sare|s[óo]l|s[ůu]l|so[ľl]|соль|соли";
+    static final String PROTEINS = "белтъчини|белтъци|протеини?|proteins?|eiwei[ßs]+|prot[ée]ines|prote[íi]nas|proteine|proteiny|bia[łl]ko|b[íi]lkoviny|bielkoviny|proteini|белковини|белки|белок|белков";
+    static final String FIBRE = "влакнини|фибри|fib(?:re|er)s?|ballaststoffe|b[łl]onnik|vl[áa]knina|fibra|пищевые волокна|клетчатка";
+    static final String FAT = "мазнини|fat|fats|fett|tuky|tłuszcz|gr[ăa]simi|mati[èe]res grasses|grasas|grassi|masti|масти|жиры|жир|жиров";
+    static final String CARBS = "въглехидрати|въгле|carbohydrates?|kohlenhydrate|w[ęe]glowodany|sacharidy|glucides?|carboidrati|hidratos|јаглехидрати|углеводы|углеводов";
     static final String POLYOLS = "полиоли|polyols?|poliole|polyole|mehrwertige";
-    private static final String[] VALUES = {SUGARS, SATURATED, SALT, PROTEINS, FIBRE, FAT, CARBS, POLYOLS, "kj|kcal|енергия|energy|energie|energia"};
+    private static final String[] VALUES = {SUGARS, SATURATED, SALT, PROTEINS, FIBRE, FAT, CARBS, POLYOLS, "kj|kcal|енергия|energy|energie|energia|энергетическая|калорийность|ккал|кдж"};
     /** Производител, телефон, сайт и дълги номера, попаднали между съставките. */
     private static final Pattern NOISE = Pattern.compile("(?<!\\p{L})\\p{L}*(?:зведен|извед)\\p{L}*\\s+в\\s+българия\\.?|(?:produced|made)\\s+in\\s+bulgaria\\.?|"
             + "(?:тел|tel|phone|факс|fax)\\s*[.:]+\\s*[+\\d][\\d\\s/()-]{5,},?|\\+359[\\d\\s/()-]{6,},?|(?:https?://)?www\\.[\\w.-]+|"
@@ -54,6 +54,8 @@ final class Label {
             + "биологично\\s+(?:земеделие|производство)|organic\\s+(?:farming|agriculture|production)|(?:ökologische|biologische)[mnr]?\\s+(?:landbau|anbau|landwirtschaft)|"
             + "agriculture\\s+biologique|agricoltura\\s+biologica|agricultura\\s+ecol[óo]gica|agricultur[ăa]\\s+ecologic[ăa]", FLAGS);
 
+    /** Руски текст: две и повече букви, които ги няма в българския, или заглавието „Состав“. */
+    private static final Pattern FOREIGN = Pattern.compile("[ыэё](?s:.*)[ыэё]|(?<!\\p{L})состав(?!\\p{L})", FLAGS);
     private static final Pattern WEAK_END = Pattern.compile("^(?:най|годен|срок|нет|произв|вносител|дистрибутор|best|net|produced|manufactured|distributed)", FLAGS);
     private static final Pattern BULGARIAN = Pattern.compile("(?<!\\p{L})(?:съставки(?:те)?|състав)(?!\\p{L})\\s*[:;.]?\\s*", FLAGS);
     private static final Pattern ANY = any();
@@ -201,7 +203,10 @@ final class Label {
         if (!complete && (best.endsWith(",") || best.endsWith("-") || best.endsWith(":")
                 || count(best, '(') > count(best, ')'))) unclear++;
         // Изгубен край на реда: „соев лецити“, „ка прах“.
-        ingredients = correct(best).replaceAll("(?<!\\p{L})([Лл])ецити(?!\\p{L})", "$1ецитин").replaceAll("(?<!\\p{L})ка прах(?!\\p{L})", "какао прах");
+        // Речникът и правописът са български и биха „поправили“ руските думи: „сахар“ в „захар“.
+        boolean slavic = language.equals("ru") || language.equals("uk");
+        if (!slavic) best = correct(best.replaceAll("ь(?![оО])(?=\\p{L})", "ъ"));
+        ingredients = best.replaceAll("(?<!\\p{L})([Лл])ецити(?!\\p{L})", "$1ецитин").replaceAll("(?<!\\p{L})ка прах(?!\\p{L})", "какао прах");
     }
 
     /** Избира четенето, при което сметката с енергията излиза; null, ако и двете са с видима грешка. */
@@ -249,6 +254,7 @@ final class Label {
 
     /** Поправя смесени латински и кирилски букви в една дума. */
     static String letters(String text) {
+        boolean foreign = FOREIGN.matcher(text).find();
         Matcher word = Pattern.compile("\\p{L}+").matcher(text);
         StringBuffer out = new StringBuffer();
         while (word.find()) {
@@ -260,7 +266,7 @@ final class Label {
                 value = latin.matches("\\p{IsLatin}+") && !cyrillic.matches("\\p{IsCyrillic}+") ? latin : cyrillic;
             }
             // В българския „ь“ стои само пред „о“.
-            value = value.replaceAll("ь(?![оО])(?=\\p{L})", "ъ");
+            if (!foreign) value = value.replaceAll("ь(?![оО])(?=\\p{L})", "ъ");
             word.appendReplacement(out, Matcher.quoteReplacement(value));
         }
         word.appendTail(out);
