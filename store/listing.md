@@ -2,6 +2,7 @@
 
 Приложение: **Pure Food** · пакет `bg.chistahrana.app` · безплатно · без реклами · без регистрация
 Категория: Google Play „Здраве и фитнес“ · Samsung „Здраве/Фитнес“ · Huawei и Xiaomi „Здраве“ или „Храна“
+Имейл за контакт: petaril81@gmail.com
 Политика за поверителност: https://petaril81-cell.github.io/ChistaHranaBG/privacy.html
 
 ## Български
