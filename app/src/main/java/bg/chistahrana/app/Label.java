@@ -55,7 +55,7 @@ final class Label {
             + "agriculture\\s+biologique|agricoltura\\s+biologica|agricultura\\s+ecol[óo]gica|agricultur[ăa]\\s+ecologic[ăa]", FLAGS);
 
     /** Руски текст: две и повече букви, които ги няма в българския, или заглавието „Состав“. */
-    private static final Pattern FOREIGN = Pattern.compile("[ыэё](?s:.*)[ыэё]|(?<!\\p{L})состав(?!\\p{L})", FLAGS);
+    private static final Pattern FOREIGN = Pattern.compile("[ыэё](?s:.*)[ыэё]|[їєґ](?s:.*)[їєґ]|(?:і(?s:.*)){4}|[ѓќљњџѕј](?s:.*)[ѓќљњџѕј]|(?<!\\p{L})состав(?!\\p{L})", FLAGS);
     private static final Pattern WEAK_END = Pattern.compile("^(?:най|годен|срок|нет|произв|вносител|дистрибутор|best|net|produced|manufactured|distributed)", FLAGS);
     private static final Pattern BULGARIAN = Pattern.compile("(?<!\\p{L})(?:съставки(?:те)?|състав)(?!\\p{L})\\s*[:;.]?\\s*", FLAGS);
     private static final Pattern ANY = any();

@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
     private void buildScreen() {
         getWindow().setStatusBarColor(GREEN);
         LinearLayout page = column();
+        page.setLayoutDirection(Lang.rightToLeft() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         page.setBackgroundColor(Color.rgb(243, 246, 243));
         LinearLayout header = column();
         header.setBackgroundColor(GREEN);
@@ -522,7 +523,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/5.2 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/5.3 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -685,7 +686,7 @@ public class MainActivity extends Activity {
             ImageView image = new ImageView(this);
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(72), dp(72));
-            params.rightMargin = dp(14);
+            params.setMarginEnd(dp(14));
             card.addView(image, params);
             new Thread(() -> {
                 try {
@@ -767,7 +768,9 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setPadding(0, dp(12), 0, 0);
             row.addView(text(item.name, 17, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
-            row.addView(text("+" + item.points, 17, Color.WHITE, true));
+            TextView points = text("+" + item.points, 17, Color.WHITE, true);
+            points.setTextDirection(View.TEXT_DIRECTION_LTR);
+            row.addView(points);
             card.addView(row);
             if (!item.reason.isEmpty()) card.addView(text(item.reason, 14, Color.WHITE, false));
         }
@@ -787,7 +790,7 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setPadding(0, dp(8), 0, 0);
             TextView dot = text("●", 18, color, true);
-            dot.setPadding(0, 0, dp(10), 0);
+            dot.setPaddingRelative(0, 0, dp(10), 0);
             row.addView(dot);
             String name = entry.level == '?' ? Lang.t("няма я в нашия списък") : entry.name;
             row.addView(text(entry.code + " " + name, 16, entry.level == 'r' ? RED : TEXT, entry.level == 'r'), new LinearLayout.LayoutParams(0, -2, 1));
@@ -863,7 +866,9 @@ public class MainActivity extends Activity {
         line.setPadding(0, dp(10), 0, 0);
         line.addView(text(name, 15, TEXT, false), new LinearLayout.LayoutParams(0, -2, 1));
         TextView number = text(points, 15, color, true);
-        number.setPadding(dp(10), 0, 0, 0);
+        number.setPaddingRelative(dp(10), 0, 0, 0);
+        // Знакът „+“ или „−“ остава пред числото и на арабски.
+        number.setTextDirection(View.TEXT_DIRECTION_LTR);
         line.addView(number);
         details.addView(line);
     }

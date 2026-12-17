@@ -13,7 +13,7 @@ final class LabelText {
     private static final String[] NAMES = {
             "нитритна сол|натриев нитрит|sodium nitrite|curing salt", "калиев нитрит|potassium nitrite", "натриев нитрат|sodium nitrate", "калиев нитрат|potassium nitrate|saltpetre|saltpeter", "титанов диоксид|titanium dioxide",
             "тартразин|tartrazine|yellow 5(?!\\d)", "хинолиново жълто|quinoline yellow", "сънсет жълто|sunset yellow|yellow 6(?!\\d)", "кармоизин|азорубин|carmoisine|azorubine", "понсо|ponceau", "алура|allura red|red 40(?!\\d)",
-            "серен диоксид|сулфит|sulphur dioxide|sulfur dioxide", "метабисулфит|metabisulphite|metabisulfite", "аспартам|aspartame", "фосфорна киселина|phosphoric acid", "дифосфат|diphosphate|pyrophosphate", "трифосфат|triphosphate|tripolyphosphate", "полифосфат|polyphosphate|hexametaphosphate",
+            "серен диоксид|сулфит(?!но)|sulphur dioxide|sulfur dioxide", "метабисулфит|metabisulphite|metabisulfite", "аспартам|aspartame", "фосфорна киселина|phosphoric acid", "дифосфат|diphosphate|pyrophosphate", "трифосфат|triphosphate|tripolyphosphate", "полифосфат|polyphosphate|hexametaphosphate",
             "лецитин|lecithin", "лимонена киселина|citric acid", "натриев (?:би|хидроген)карбонат|сода бикарбонат|sodium bicarbonate|baking soda", "амониев (?:би|хидроген)?карбонат|ammonium (?:bi)?carbonate",
             "аскорбинова киселина|ascorbic acid", "млечна киселина|lactic acid", "калиев сорбат|potassium sorbate", "сорбинова киселина|sorbic acid", "натриев бензоат|sodium benzoate",
             "мононатриев глутамат|monosodium glutamate", "ксантан|xanthan", "гума гуар|гуарова гума|guar gum", "пектин|pectin", "карагенан|carrageenan", "калциев пропионат|calcium propionate",
@@ -22,11 +22,18 @@ final class LabelText {
     private static final int[] CODES = {250, 249, 251, 252, 171, 102, 104, 110, 122, 124, 129, 220, 223, 951, 338, 450, 451, 452,
             322, 330, 500, 503, 300, 270, 202, 200, 211, 621, 415, 412, 440, 407, 282, 965, 420, 967, 968, 950, 955, 954, 960, 471, 339, 341};
 
+    /** „Може да съдържа следи от…“ не е съставка. */
+    private static final String MAYBE = "(?<!\\p{L})(?:може да съдържа|may contain|puede contener|pode conter|peut contenir|pu[oò] contenere|mo[zż]e zawiera[cć]|poate con[tțţ]ine|m[uůú][zž]e obsahovat|m[oô][zž]e obsahova[tť]|mo[zž]e sadr[zž]avati|lahko vsebuje"
+            + "|kan inneh[åa]lla|может содержать|може містити|може да содржи)[^.;]{0,120}|(?<!\\p{L})kann [^.;]{0,120}?enthalten|(?<!\\p{L})kan [^.;]{0,120}?bevatten|[^.;,:]{0,120}(?:tartalmazhat|i[cç]erebilir)";
+
     private LabelText() { }
 
     /** Маха изрази като "без палмово масло", за да не се отчетат като наличие. */
     static String positive(String text) {
-        return Russian.words(text.toLowerCase(Locale.ROOT)).replaceAll("(?<!\\p{L})(?:без|no|without|free from) [^,.;()]*", " ");
+        return Russian.words(text.toLowerCase(Locale.ROOT))
+                .replaceAll(MAYBE, " ")
+                .replaceAll("(?<!\\p{L})(?:без|no|without|free from|sin|sem|ohne|sans|senza|bez|f[aă]r[aă]|zonder|utan|brez) [^,.;()]*", " ")
+                .replaceAll("[^,.;():]*(?<!\\p{L})(?:i[cç]ermez|n[eé]lk[uü]l)(?!\\p{L})", " ");
     }
 
     static TreeSet<Integer> codes(String text) {
@@ -37,6 +44,7 @@ final class LabelText {
         for (int i = 0; i < NAMES.length; i++) {
             if (Pattern.compile(NAMES[i]).matcher(value).find()) codes.add(CODES[i]);
         }
+        Foreign.codes(value, codes);
         return codes;
     }
 

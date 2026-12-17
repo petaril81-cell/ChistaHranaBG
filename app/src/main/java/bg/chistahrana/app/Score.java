@@ -70,19 +70,19 @@ final class Score {
                 + Lang.t("СЗО го приема за безопасен до 40 мг на кг тегло дневно."), 951, 962);
 
         String text = LabelText.positive(ingredients);
-        boolean trans = Pattern.compile("partially hydrogenated|частично хидрогениран").matcher(text).find();
+        boolean trans = Pattern.compile("partially hydrogenated|частично хидрогениран").matcher(text).find() || Foreign.trans(text);
         if (trans) {
             add(harmful, Lang.t("Частично хидрогенирани мазнини"), Lang.t("Източник на трансмазнини, които повишават риска от сърдечни болести."), 40);
         }
         boolean palm = analysis.contains("en:palm-oil");
         if (!palm && !analysis.contains("en:palm-oil-free")) {
-            palm = Pattern.compile("(?<!hearts? of )\\bpalm(?:a|e|ier|öl|fett|kern\\w*|ist\\w*|ov\\w*|ow\\w*|olie)?\\b(?! sugar)|палмов|палмоядков").matcher(text).find();
+            palm = Pattern.compile("(?<!hearts? of )\\bpalm(?:a|e|ier|öl|fett|kern\\w*|ist\\w*|ov\\w*|ow\\w*|olie)?\\b(?! sugar)|палмов|палмоядков").matcher(text).find() || Foreign.palm(text);
         }
         if (palm) {
             add(harmful, Lang.t("Палмово масло"), Lang.t("Богато на наситени мазнини. При рафиниране може да се образуват вредни замърсители ")
                     + Lang.t("(глицидилови естери)."), 10);
         }
-        boolean meat = MEAT.matcher(text).find();
+        boolean meat = MEAT.matcher(text).find() || Foreign.meat(text);
         boolean cured = nitrites || numbers.contains(251) || numbers.contains(252);
         boolean named = PROCESSED.matcher(product).find() && (meat || ingredients.isEmpty());
         if ((meat && cured || named) && !MEATLESS.matcher(product).find()) {
