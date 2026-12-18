@@ -293,6 +293,9 @@ public class MainActivity extends Activity {
         if (known != null) {
             for (Iterator<String> keys = known.keys(); keys.hasNext(); ) {
                 String key = keys.next();
+                // Невъзможна сол в базата не измества прочетената от опаковката.
+                if (key.equals("salt_100g") && values.has(key) && Nutrition.wrongSalt(known.optDouble(key), list(product, "categories_tags"),
+                        string(product, "product_name") + " " + string(product, "product_name_bg"))) continue;
                 values.put(key, known.get(key));
             }
         }
@@ -523,7 +526,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/5.5 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/5.6 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -578,7 +581,8 @@ public class MainActivity extends Activity {
             if (understood) {
                 if (Double.isNaN(sugars)) sugars = estimate.sugars;
                 if (Double.isNaN(saturated)) saturated = estimate.saturated;
-                if (Double.isNaN(salt)) salt = estimate.salt;
+                // Предположена сол в напитка не се обявява за висока: количеството не е измерено.
+                if (Double.isNaN(salt)) salt = Nutrition.saltyDrink(list(p, "categories_tags"), names) ? Math.min(0.75, estimate.salt) : estimate.salt;
             }
         }
         boolean drink = list(p, "categories_tags").contains("en:beverages");

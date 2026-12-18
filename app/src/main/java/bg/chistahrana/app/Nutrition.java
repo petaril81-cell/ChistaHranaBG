@@ -68,7 +68,12 @@ final class Nutrition {
 
     /** Над 2,5 г сол на 100 мл няма в напитка: в базата или на снимката е сбъркана запетаята. */
     static boolean wrongSalt(double salt, List<String> categories, String name) {
-        return salt > 100 || salt > 2.5 && (categories.contains("en:beverages") || categories.contains("en:dairy-drinks") || DAIRY_DRINK.matcher(name).find());
+        return salt > 100 || salt > 2.5 && saltyDrink(categories, name);
+    }
+
+    /** Напитка, в която може да има сол, дори когато в базата не е отбелязана като напитка. */
+    static boolean saltyDrink(List<String> categories, String name) {
+        return categories.contains("en:beverages") || categories.contains("en:dairy-drinks") || DAIRY_DRINK.matcher(name).find();
     }
 
     /** Връща null, ако няма достатъчно данни. */
