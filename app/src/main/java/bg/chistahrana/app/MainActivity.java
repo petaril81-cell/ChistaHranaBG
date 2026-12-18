@@ -64,7 +64,6 @@ import java.util.concurrent.TimeoutException;
  */
 public class MainActivity extends Activity {
     private static final int GREEN = Color.rgb(31, 122, 77);
-    private static final int AMBER = Color.rgb(201, 130, 0);
     private static final int YELLOW = Color.rgb(245, 197, 0);
     private static final int BLUE = Color.rgb(25, 103, 210);
     private static final int PALE_GREEN = Color.rgb(183, 228, 199);
@@ -526,7 +525,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/6.1 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/6.2 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -736,8 +735,6 @@ public class MainActivity extends Activity {
     }
 
     private void showScore(Score score) {
-        boolean good = score.good();
-        int color = good ? GREEN : score.value <= 50 ? AMBER : RED;
         LinearLayout card = card(Color.WHITE);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView heading = text(Lang.t("Оценка за рискови съставки"), 16, MUTED, true);
@@ -746,15 +743,12 @@ public class MainActivity extends Activity {
         card.addView(heading);
         TextView number = text(String.valueOf(score.value), 60, Color.WHITE, true);
         number.setGravity(Gravity.CENTER);
-        // Двете оценки имат постоянен цвят, за да се различават; изводът се вижда от думите под числото.
+        // Двете оценки имат постоянен цвят, за да се различават. Приложението не дава съвет какво да се яде.
         number.setBackground(round(RED, 70));
         card.addView(number, new LinearLayout.LayoutParams(dp(140), dp(140)));
-        TextView words = text(Lang.t(good ? "Добър избор" : score.value <= 50 ? "Консумирай умерено" : "По-добре избягвай"), 22, color, true);
-        words.setGravity(Gravity.CENTER);
-        words.setPadding(0, dp(10), 0, 0);
-        card.addView(words);
         TextView scale = text(Lang.t(score.capped ? "Най-малко 51 от 100, защото има съставка с висок риск" : "от 0 до 100"), 14, MUTED, false);
         scale.setGravity(Gravity.CENTER);
+        scale.setPadding(0, dp(10), 0, 0);
         card.addView(scale);
         TextView better = text(Lang.t("По-ниското число е по-добре"), 15, TEXT, true);
         better.setGravity(Gravity.CENTER);
@@ -765,8 +759,7 @@ public class MainActivity extends Activity {
         for (Score.Item item : score.other) detail(details, item.name + (item.reason.isEmpty() ? "" : ": " + item.reason), "+" + item.points, RED);
         if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-малко"), "51", RED);
         detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), RED);
-        for (String line : new String[]{"0 е най-добре, 100 е най-зле. Над 50: по-добре избягвай. До 50: консумирай умерено. "
-                + "Добър избор е до 25, ако няма рискови съставки и нищо не добавя 10 или повече точки. Над 1 г сол на 100 г: консумирай умерено.",
+        for (String line : new String[]{"0 е най-добре, 100 е най-зле.",
                 "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, "
                 + "много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. "
                 + "При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
