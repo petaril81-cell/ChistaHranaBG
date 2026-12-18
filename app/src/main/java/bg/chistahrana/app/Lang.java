@@ -80,6 +80,7 @@ final class Lang {
     static {
         ENGLISH.put("Сканирай баркод", "Scan barcode");
         ENGLISH.put("Насочи камерата към баркода", "Point the camera at the barcode");
+        ENGLISH.put("Добър избор", "Good choice");
         ENGLISH.put("Наситени мазнини", "Saturated fat");
         ENGLISH.put("Захари", "Sugars");
         ENGLISH.put("Сол", "Salt");
@@ -156,8 +157,9 @@ final class Lang {
         ENGLISH.put("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна.", "No data on calories, protein and the other values. Photograph the nutrition table to calculate it.");
         ENGLISH.put("За оценката липсва само:", "Only this is missing for the score:");
         ENGLISH.put("Снимай таблицата пак, останалото вече е запазено.", "Photograph the table again, the rest is already saved.");
-        ENGLISH.put("Бонус за вида храна", "Food type bonus");
-        ENGLISH.put("Бонус за вида храна: +10 точки, най-много до 100. Получават ги ферментиралото мляко, бобовите, пълнозърнестите, ядките, рибата, плодовете и зеленчуците без добавена захар и без много сол. Бонусът е избор на приложението, не е част от алгоритъма.", "Food type bonus: +10 points, up to 100 at most. It goes to fermented milk, legumes, whole grains, nuts, fish, fruit and vegetables without added sugar or much salt. The bonus is this app's choice and not part of the algorithm.");
+        ENGLISH.put("Препоръчвана храна", "Recommended food");
+        ENGLISH.put("препоръчвана храна", "recommended food");
+        ENGLISH.put("Препоръчвана храна: +10 точки, най-много до 100. Получават ги ферментиралото мляко, бобовите, пълнозърнестите, ядките, рибата, плодовете и зеленчуците без добавена захар и без много сол. Бонусът е избор на приложението, не е част от алгоритъма.", "Recommended food: +10 points, up to 100 at most. It goes to fermented milk, legumes, whole grains, nuts, fish, fruit and vegetables without added sugar or much salt. The bonus is this app's choice and not part of the algorithm.");
         ENGLISH.put("Оценките са мнение", "The scores are an opinion");
         ENGLISH.put("Оценките изразяват мнението на Pure Food, изчислено по един и същ метод за всички продукти. Те не са твърдение, че продуктът е опасен, некачествен или незаконен. Съставките в него може да са разрешени в твоята държава.", "The scores express the opinion of Pure Food, calculated with the same method for every product. They do not claim that a product is dangerous, of poor quality or illegal. Its ingredients may be permitted in your country.");
         ENGLISH.put("Имената и марките принадлежат на собствениците си и се показват само за да се разпознае продуктът. Приложението не е свързано с производителите, не е одобрено от тях и не получава пари за оценките.", "Names and brands belong to their owners and are shown only to identify the product. The app is not affiliated with or endorsed by the manufacturers and receives no money for scores.");
@@ -193,14 +195,14 @@ final class Lang {
         ENGLISH.put("Всеки продукт започва от", "Every product starts at");
         ENGLISH.put("Съставка с висок риск: най-малко", "High-risk ingredient: at least");
         ENGLISH.put("Крайна оценка", "Final score");
-        ENGLISH.put("0 е най-добре, 100 е най-зле.",
-                "0 is best, 100 is worst.");
+        ENGLISH.put("0 е най-добре, 100 е най-зле. „Добър избор“ пише само до 25 точки, ако няма рискови съставки, нищо не добавя 10 или повече точки и солта е до 1 г на 100 г.",
+                "0 is best, 100 is worst. “Good choice” appears only up to 25 points, if there are no ingredients of concern, nothing adds 10 or more points and salt is at most 1 g per 100 g.");
         ENGLISH.put("Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
                 "Points added: trans fats 40, titanium dioxide 30, nitrites 25, processed meat 25, high salt 15, nitrates 15, high saturated fat 15, high sugar 10, palm oil 10, synthetic colours 10, sulphites 10, ultra-processed food 10, phosphates 7, sorbates 5, aspartame 5. Medium amounts of salt, fat or sugar add half. The total never exceeds 100.");
         ENGLISH.put("Точките са избор на приложението според известния риск, не са официален стандарт.", "The points are this app's own choice based on known risk, not an official standard.");
         ENGLISH.put("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.",
                 "Calories, sugars, saturated fat and salt lower the score. Protein, fibre, fruit and vegetables raise it.");
-        ENGLISH.put("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.", "100 is best, 0 is worst: 65 and up is good, 45 to 64 is average, below 45 is poor.");
+        ENGLISH.put("100 е най-добре, 0 е най-зле.", "100 is best, 0 is worst.");
         ENGLISH.put("Поверителност и източници", "Privacy and sources");
         ENGLISH.put("Поверителност", "Privacy");
         ENGLISH.put("Снимките се четат само на телефона и не се изпращат никъде. Снимани продукти се пазят на телефона, докато не изтриеш приложението.",

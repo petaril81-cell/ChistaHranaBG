@@ -525,7 +525,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/6.2 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/6.3 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -743,12 +743,19 @@ public class MainActivity extends Activity {
         card.addView(heading);
         TextView number = text(String.valueOf(score.value), 60, Color.WHITE, true);
         number.setGravity(Gravity.CENTER);
-        // Двете оценки имат постоянен цвят, за да се различават. Приложението не дава съвет какво да се яде.
+        // Двете оценки имат постоянен цвят, за да се различават.
         number.setBackground(round(RED, 70));
         card.addView(number, new LinearLayout.LayoutParams(dp(140), dp(140)));
+        // Казва се само доброто: за останалите говорят числото и списъкът.
+        if (score.good()) {
+            TextView words = text(Lang.t("Добър избор"), 22, GREEN, true);
+            words.setGravity(Gravity.CENTER);
+            words.setPadding(0, dp(10), 0, 0);
+            card.addView(words);
+        }
         TextView scale = text(Lang.t(score.capped ? "Най-малко 51 от 100, защото има съставка с висок риск" : "от 0 до 100"), 14, MUTED, false);
         scale.setGravity(Gravity.CENTER);
-        scale.setPadding(0, dp(10), 0, 0);
+        scale.setPadding(0, score.good() ? 0 : dp(10), 0, 0);
         card.addView(scale);
         TextView better = text(Lang.t("По-ниското число е по-добре"), 15, TEXT, true);
         better.setGravity(Gravity.CENTER);
@@ -759,7 +766,7 @@ public class MainActivity extends Activity {
         for (Score.Item item : score.other) detail(details, item.name + (item.reason.isEmpty() ? "" : ": " + item.reason), "+" + item.points, RED);
         if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-малко"), "51", RED);
         detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), RED);
-        for (String line : new String[]{"0 е най-добре, 100 е най-зле.",
+        for (String line : new String[]{"0 е най-добре, 100 е най-зле. „Добър избор“ пише само до 25 точки, ако няма рискови съставки, нищо не добавя 10 или повече точки и солта е до 1 г на 100 г.",
                 "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, "
                 + "много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. "
                 + "При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",

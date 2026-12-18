@@ -32,6 +32,15 @@ final class Score {
     int value = 0;
     /** Оценката е вдигната до 51 заради съставка с най-висок риск. */
     boolean capped;
+    /** Над 1 г сол: не се препоръчва без уговорка, дори когато точките са малко. */
+    private final boolean salty;
+
+    /** Без рискови съставки и без нито една сериозна добавка. */
+    boolean good() {
+        if (value > 25 || !harmful.isEmpty() || salty) return false;
+        for (Item item : other) if (item.points >= 10) return false;
+        return true;
+    }
 
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     private static final Pattern MEAT = Pattern.compile("свинск|говежд|телешк|пилешк|пуешк|агнешк|(?<!\\p{L})месо|сланина|pork|beef|veal|chicken|turkey|\\bmeat|\\bham\\b|bacon", FLAGS);
@@ -41,6 +50,7 @@ final class Score {
 
     Score(List<String> additives, List<String> analysis, String ingredients, int nova,
           double sugars, String sugarLevel, double saturated, String saturatedLevel, double salt, String saltLevel, String product) {
+        salty = salt > 1;
         TreeSet<Integer> numbers = LabelText.codes(ingredients);
         Pattern code = Pattern.compile("^en:e(\\d{3,4})");
         for (String tag : additives) {
