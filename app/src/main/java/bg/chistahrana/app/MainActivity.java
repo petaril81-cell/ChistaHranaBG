@@ -523,7 +523,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/5.4 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/5.5 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -551,6 +551,14 @@ public class MainActivity extends Activity {
         JSONObject levels = p.optJSONObject("nutrient_levels");
         if (values == null) values = new JSONObject();
         if (levels == null) levels = new JSONObject();
+        String names = string(p, "product_name") + " " + string(p, "product_name_bg");
+        String grade = string(p, "nutriscore_grade");
+        if (Nutrition.wrongSalt(values.optDouble("salt_100g"), list(p, "categories_tags"), names)) {
+            // Готовата буква и нивото в базата са сметнати със същата грешна сол.
+            values.remove("salt_100g");
+            levels.remove("salt");
+            grade = "";
+        }
         double sugars = values.optDouble("sugars_100g");
         double saturated = values.optDouble("saturated-fat_100g");
         double salt = values.optDouble("salt_100g");
@@ -585,8 +593,8 @@ public class MainActivity extends Activity {
             askPhoto(Lang.t("Съставките в базата не са ясни"), Lang.t("Снимай съставките на опаковката и ще го оценя веднага. Следващия път е нужен само баркодът."));
         }
         showAdditives(Additives.find(list(p, "additives_tags"), ingredients));
-        showNutrition(Nutrition.of(values, list(p, "categories_tags"), string(p, "product_name") + " " + string(p, "product_name_bg"), ingredients,
-                string(p, "nutriscore_grade"), list(p, "labels_tags").contains("en:organic") || list(p, "labels_tags").contains("en:eu-organic")), values);
+        showNutrition(Nutrition.of(values, list(p, "categories_tags"), names, ingredients,
+                grade, list(p, "labels_tags").contains("en:organic") || list(p, "labels_tags").contains("en:eu-organic")), values);
         showIngredients(id, p);
         if (!p.optBoolean("from_photo") && (understood || !score.harmful.isEmpty())) {
             LinearLayout card = card(Color.WHITE);

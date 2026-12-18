@@ -24,6 +24,7 @@ final class Nutrition {
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     private static final Pattern RED_MEAT = Pattern.compile("свинск|говежд|телешк|агнешк|pork|beef|veal|lamb", FLAGS);
     private static final Pattern CHEESE = Pattern.compile("сирене|кашкавал|cheese", FLAGS);
+    private static final Pattern DAIRY_DRINK = Pattern.compile("(?<!\\p{L})(?:айр[яа]н|ayran|кефир|kefir|прясно мляко)", FLAGS);
     private static final Pattern FATS = Pattern.compile("en:(?:fats|vegetable-oils|vegetable-fats|olive-oils|butters|creams|nuts|seeds|nuts-and-their-products)(?=[,\\]])");
 
     /** Един ред от сметката: с колко стойността сваля или вдига оценката. */
@@ -63,6 +64,11 @@ final class Nutrition {
     private Nutrition(int value, boolean noFibre) {
         this.value = value;
         this.noFibre = noFibre;
+    }
+
+    /** Над 2,5 г сол на 100 мл няма в напитка: в базата или на снимката е сбъркана запетаята. */
+    static boolean wrongSalt(double salt, List<String> categories, String name) {
+        return salt > 100 || salt > 2.5 && (categories.contains("en:beverages") || categories.contains("en:dairy-drinks") || DAIRY_DRINK.matcher(name).find());
     }
 
     /** Връща null, ако няма достатъчно данни. */
