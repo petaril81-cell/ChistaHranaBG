@@ -32,12 +32,14 @@ final class Table {
     private static final Pattern[] NAMES = {
             name("energetick[áa]|energetyczna|brennwert|valeur|valor energ[ée]tico", "енерг|energ|энерг|калорийн"),
             name(Label.FAT, "мазнин"), name(Label.SATURATED, "насит|насыщ|киселин|saturat|sturat|ges[äa]ttigt"),
-            name(Label.CARBS, "въгле|углевод|carbohydr|kohlenhydr"), name(Label.SUGARS, "захар|сахар|sugars"),
-            name(Label.POLYOLS, "полиол|polyol|кои\\p{L}*\\s?пол"), name(Label.FIBRE, "влакнин|волокна|клетчат"), name(Label.PROTEINS, "белт[ъь]|protein|рготе"), name(Label.SALT, null)};
+            name(Label.CARBS, "въгле|лехидр|углевод|carbohydr|kohlenhydr"), name(Label.SUGARS, "захар|сахар|sugars"),
+            name(Label.POLYOLS, "полиол|polyol|кои\\p{L}*\\s?пол"), name(Label.FIBRE, "влакнин|волокна|клетчат"), name(Label.PROTEINS, "белт[ъь]|protein|рготе"), name(Label.SALT, "^[^\\p{L}\\d]*[cс][oо0][nлпh](?![\\p{L}])(?=[^\\p{L}]*\\p{L}{0,2}[^\\p{L}]*$)")};
     /** „От които“ без разчетена дума след него: след мазнините са наситените, след въглехидратите захарите и полиолите. */
     private static final Pattern WHICH = Pattern.compile("o[ft]?\\s?which|из\\s?них|в том числе|от\\s?ко|om\\s?ko|davon|(?<!\\p{L})(?:dont|di cui|w tym|z toho|din care)(?!\\p{L})", FLAGS);
     private static final int OF_WHICH = 9;
     private static final Pattern MERGED = Pattern.compile("\\p{L}{4,}[^\\d]*?(\\d{1,3}(?:[.,]\\d{1,2})?)\\s?([gг]?)[^\\p{L}\\d]*$");
+    /** „Сол“ е къса дума и често се чете с латински букви: „Con 0,8 g“. */
+    private static final Pattern MERGED_SALT = Pattern.compile("^[^\\p{L}\\d]*(?:[cс][oо0][nлпh]|salt|sale|sare|salz|sel|sal)[^\\p{L}\\d]+(\\d{1,2}(?:[.,]\\d{1,3})?)\\s?([gг]?)[^\\p{L}\\d]*$", FLAGS);
     private static final Pattern NUMBER = Pattern.compile("^[^\\p{L}\\d]{0,3}(\\d{1,4})(?:\\s?[.,]\\s?(\\d{1,3}))?\\s*(\\p{L}{0,4})[^\\p{L}\\d]*$");
 
     private static final class Place {
@@ -97,7 +99,7 @@ final class Table {
             label.cell = cell;
             label.type = type;
             labels.add(label);
-            Matcher merged = MERGED.matcher(text);
+            Matcher merged = (type == SALT ? MERGED_SALT : MERGED).matcher(text);
             if (type != ENERGY && merged.find()) {
                 // Числото е залепено за надписа: „киселини 8,4 g“ в едно парче.
                 Place end = new Place();
@@ -157,11 +159,11 @@ final class Table {
         }
         double[] result = new double[NAMES.length];
         Arrays.fill(result, Double.NaN);
-        energy(rows, column, result, line);
-        if (Double.isNaN(result[ENERGY])) {
+        {
             // „2203 kJ / 527 kcal“ в едно парче; при две колони първата е за 100 г.
             double first = Double.MAX_VALUE;
             for (Ocr.Cell cell : cells) {
+                if (value(cell) != null) continue;
                 double joules = Label.energy(Label.letters(cell.text));
                 double along = cell.x * ux + cell.y * uy;
                 if (Double.isNaN(joules) || along > first) continue;
@@ -169,6 +171,9 @@ final class Table {
                 result[ENERGY] = joules;
             }
         }
+        // Двете числа в едно парче вече са проверени едно с друго, затова са по-сигурни от отделните.
+        double together = result[ENERGY];
+        if (Double.isNaN(together)) energy(rows, column, result, line);
         List<Place> grams = new ArrayList<>();
         for (Place row : rows) if (row.type != ENERGY) grams.add(row);
         boolean units = false;
@@ -452,6 +457,10 @@ final class Table {
         return Math.abs(macros(v) - v[ENERGY]) / Math.max(45, 0.04 * v[ENERGY]);
     }
 
+    private static double zero(double value) {
+        return Double.isNaN(value) ? 0 : value;
+    }
+
     private static double macros(double[] v) {
         double polyols = Double.isNaN(v[POLYOLS]) ? 0 : v[POLYOLS];
         double fibre = Double.isNaN(v[FIBRE]) ? 0 : v[FIBRE];
@@ -465,6 +474,9 @@ final class Table {
     static int sound(double[] v) {
         if (v[SATURATED] > v[FAT] + 0.5 || v[SUGARS] > v[CARBS] + 0.5 || v[POLYOLS] > v[CARBS] + 0.5) return 0;
         if (v[FAT] + v[CARBS] + v[PROTEINS] > 102) return 0;
+        // И без всички числа прочетените не може да дават повече енергия от посочената: „28 g“ вместо „2,8 g“ захари.
+        double least = 37 * Math.max(zero(v[FAT]), zero(v[SATURATED])) + 17 * zero(v[SUGARS]) + 17 * zero(v[PROTEINS]);
+        if (least > v[ENERGY] + Math.max(60, 0.06 * v[ENERGY])) return 0;
         double energy = macros(v);
         if (Double.isNaN(energy + v[ENERGY])) return 1;
         return off(v) <= 1 ? 2 : 0;
