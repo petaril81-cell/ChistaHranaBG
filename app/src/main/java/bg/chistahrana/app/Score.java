@@ -32,10 +32,12 @@ final class Score {
     int value = 0;
     /** Оценката е вдигната до 51 заради съставка с най-висок риск. */
     boolean capped;
+    /** Над 1 г сол: не се препоръчва без уговорка, дори когато точките са малко. */
+    private final boolean salty;
 
     /** Без рискови съставки и без нито една сериозна добавка. */
     boolean good() {
-        if (value > 25 || !harmful.isEmpty()) return false;
+        if (value > 25 || !harmful.isEmpty() || salty) return false;
         for (Item item : other) if (item.points >= 10) return false;
         return true;
     }
@@ -48,6 +50,7 @@ final class Score {
 
     Score(List<String> additives, List<String> analysis, String ingredients, int nova,
           double sugars, String sugarLevel, double saturated, String saturatedLevel, double salt, String saltLevel, String product) {
+        salty = salt > 1;
         TreeSet<Integer> numbers = LabelText.codes(ingredients);
         Pattern code = Pattern.compile("^en:e(\\d{3,4})");
         for (String tag : additives) {
@@ -91,7 +94,7 @@ final class Score {
 
         nutrient(Lang.t("Захари"), sugars, sugarLevel, 5, 22.5, 10);
         nutrient(Lang.t("Наситени мазнини"), saturated, saturatedLevel, 1.5, 5, 15);
-        nutrient(Lang.t("Сол"), salt, saltLevel, 0.3, 1.5, 25);
+        nutrient(Lang.t("Сол"), salt, saltLevel, 0.3, 1.5, 15);
         if (nova == 4) add(other, Lang.t("Ултрапреработена храна"), Lang.t("NOVA група 4"), 10);
         value = Math.min(100, value);
         capped = value < 51 && (nitrites || trans || numbers.contains(171));

@@ -9,11 +9,13 @@ import java.util.regex.Pattern;
 
 /**
  * Собствена оценка на хранителните качества за 100 г или 100 мл в скала 0–100. Стъпва на публичния алгоритъм Nutri-Score 2023
- * с разлики: при много минуси белтъчините се броят до 2 точки вместо никак, фибрите имат още две стъпала (8,5 и 10 г),
+ * с разлики: солта до 1 г тежи наполовина, препоръчваните храни получават бонус, при много минуси белтъчините се броят до 2 точки вместо никак, фибрите имат още две стъпала (8,5 и 10 г),
  * има бонус за био, а превръщането в 0–100 е на приложението. Изчислява се само от истински стойности, не от приблизителни.
  */
 final class Nutrition {
     private static final int ORGANIC = 10;
+    /** За храните, които препоръките за хранене насърчават, ако са без добавена захар, много сол и вредни добавки. */
+    private static final int ADVISED = 10;
     private static final double[] ENERGY = {335, 670, 1005, 1340, 1675, 2010, 2345, 2680, 3015, 3350};
     private static final double[] SUGARS = {3.4, 6.8, 10, 14, 17, 20, 24, 27, 31, 34, 37, 41, 44, 48, 51};
     private static final double[] PROTEINS = {2.4, 4.8, 7.2, 9.6, 12, 14, 17};
@@ -25,6 +27,17 @@ final class Nutrition {
     private static final Pattern RED_MEAT = Pattern.compile("свинск|говежд|телешк|агнешк|pork|beef|veal|lamb", FLAGS);
     private static final Pattern CHEESE = Pattern.compile("сирене|кашкавал|cheese", FLAGS);
     private static final Pattern DAIRY_DRINK = Pattern.compile("(?<!\\p{L})(?:айр[яа]н|ayran|кефир|kefir|прясно мляко)", FLAGS);
+    private static final String FIRST = "^[\\s\"„*(]*(?:(?:продукт|съставки|ingredients|organic|био|сушен\\p{L}*|печен\\p{L}*|сурови?|варен\\p{L}*|бял\\p{L}*|червен\\p{L}*|зелен\\p{L}*|жълт\\p{L}*|dried|cooked|roasted|raw|red|green|white|yellow|black|whole|\\d+\\s?%)[\\s:]+)*";
+    private static final Pattern FERMENTED = Pattern.compile("айр[яа]н|ayran|кефир|kefir|кисело мляко|йогурт|yog[hğ]?urt|jog(?:h)?urt|yaourt|skyr|скир", FLAGS);
+    private static final Pattern FERMENTED_TAGS = Pattern.compile("en:(?:yogurts|plain-yogurts|kefir|ayrans?|fermented-milk-drinks|greek-style-yogurts|skyrs)(?=[,\\]])");
+    /** Първата съставка е най-много: тя решава каква е храната. */
+    private static final Pattern GOOD_FIRST = Pattern.compile(FIRST + "(?:леща|нахут|боб(?!\\p{L})|фасул|грах|соя(?!\\p{L})|соеви зърна|lentils?|chickpeas?|(?:kidney |navy |pinto |broad |soya? ?)?beans?(?!\\p{L})|peas?(?!\\p{L})"
+            + "|пълнозърнест|овес(?:ени (?:ядки|трици))?(?!\\p{L})|елда|киноа|кафяв ориз|лимец|whole ?grain|whole ?(?:meal )?(?:wheat|rye|oat|spelt)|(?:rolled )?oat(?: ?flakes|s|meal)|wheat (?:whole|grain)|brown rice|quinoa|buckwheat"
+            + "|бадем|лешни|орех|кашу|шам ?фъстък|фъстъ(?:ци|к)(?!\\p{L})|almonds?|hazelnuts?|walnuts?|cashews?|pistachios?|peanuts?|ленено семе|слънчогледови? семк|тиквени? семк|чия|flax ?seeds?|linseeds?|chia|sunflower seeds?|pumpkin seeds?"
+            + "|сьомга|скумрия|сардин|херинга|пъстърва|цаца|риба тон|хамсия|аншоа|salmon|mackerel|sardines?|herring|trout|sprats?|tuna|anchov|(?:ябълк|круш|банан|портокал|мандарин|ягод|малин|боровинк|череш|вишн|кайси|прасков|слив|грозд|домат|морков|спанак|броколи|зеле|краставиц|тиквичк|тикв|чушк|пипер|цвекло|карфиол|авокадо|лук|целин)\\p{L}{0,2}(?!\\p{L})(?! (?:сок|пюре от))|(?:apple|pear|banana|orange|strawberr|raspberr|blueberr|cherr|apricot|peach|plum|grape|tomato|carrot|spinach|broccoli|cabbage|cucumber|courgette|zucchini|pumpkin|pepper|beetroot|cauliflower|avocado|onion)(?:y|ies|es|s)?(?!\\p{L})(?! juice))", FLAGS);
+    private static final Pattern GOOD_TAGS = Pattern.compile("en:(?:legumes|pulses|lentils|chickpeas|whole-grain-breads|wholemeal-breads|rolled-oats|oat-flakes|nuts|fishes|fatty-fishes|sardines|mackerels|salmons|vegetables|fresh-vegetables|frozen-vegetables|fresh-fruits|fruits)(?=[,\\]])");
+    private static final Pattern NOT_PLAIN = Pattern.compile("en:(?:cheeses|desserts|snacks|salty-snacks|sweet-snacks|chocolates|confectioneries|biscuits|fruit-juices|jams|spreads|sauces|plant-based-milk|chips|crisps|prepared)", FLAGS);
+    private static final Pattern ADDED_SUGAR = Pattern.compile("захар(?!о?(?:зам|ин))|сироп|глюкоз|фруктоз|декстроз|малтоз|меласа|sugar|syrup|glucose|fructose|dextrose|maltodextrin|малтодекстрин|honey|(?<!\\p{L})мед(?!\\p{L})|concentrate", FLAGS);
     private static final Pattern FATS = Pattern.compile("en:(?:fats|vegetable-oils|vegetable-fats|olive-oils|butters|creams|nuts|seeds|nuts-and-their-products)(?=[,\\]])");
 
     /** Един ред от сметката: с колко стойността сваля или вдига оценката. */
@@ -56,6 +69,7 @@ final class Nutrition {
     /** Белтъчините помагат само донякъде, защото минусите са твърде много. */
     boolean proteinIgnored;
     private boolean organic;
+    private boolean advised;
     final List<String> good = new ArrayList<>();
     final List<String> bad = new ArrayList<>();
     /** Няма данни за фибрите: оценката може да е малко по-ниска от истинската. */
@@ -79,9 +93,19 @@ final class Nutrition {
     /** Връща null, ако няма достатъчно данни. */
     static Nutrition of(JSONObject values, List<String> categories, String name, String ingredients, String grade, boolean organic) {
         Nutrition result = of(values, categories, name, ingredients, grade);
+        if (result != null && advised(values, categories, name, ingredients, result.drink)) {
+            // Бонусът е избор на приложението, не е част от публичния алгоритъм.
+            if (result.ready) result.start = result.value;
+            Part part = new Part("Препоръчвана храна", "", 0, true);
+            part.change = Math.min(100, result.value + ADVISED) - result.value;
+            result.value += part.change;
+            result.parts.add(part);
+            result.good.add(0, Lang.t("препоръчвана храна"));
+            result.advised = true;
+        }
         if (result == null || !organic) return result;
         // Био бонусът е избор на приложението, не е част от Nutri-Score.
-        if (result.ready) result.start = result.value;
+        if (result.ready && result.parts.isEmpty()) result.start = result.value;
         Part part = new Part("Био производство", "", 0, true);
         part.change = Math.min(100, result.value + ORGANIC) - result.value;
         result.value += part.change;
@@ -89,6 +113,27 @@ final class Nutrition {
         result.good.add(Lang.t("био производство"));
         result.organic = true;
         return result;
+    }
+
+    private static boolean fermented(String tags, String name) {
+        return (FERMENTED_TAGS.matcher(tags).find() || FERMENTED.matcher(name).find()) && !tags.contains("en:cheeses") && !tags.contains("plant-based");
+    }
+
+    /** Ферментирало мляко, бобови, пълнозърнести, ядки, риба, плодове и зеленчуци без добавена захар, много сол и вредни добавки. */
+    private static boolean advised(JSONObject values, List<String> categories, String name, String ingredients, boolean drink) {
+        double sugars = values.optDouble("sugars_100g");
+        double salt = values.optDouble("salt_100g");
+        double saturated = values.optDouble("saturated-fat_100g");
+        if (drink || Double.isNaN(sugars + salt + saturated) || salt > 1.2 || saturated > 10) return false;
+        String tags = categories.toString();
+        if (NOT_PLAIN.matcher(tags).find()) return false;
+        if (ADDED_SUGAR.matcher(LabelText.positive(ingredients)).find() && sugars > 3) return false;
+        for (Additives.Entry entry : Additives.find(new ArrayList<>(), ingredients)) {
+            if (entry.code.matches("E(?:171|249|25[0-2]|95[0-57]|959|96[0-2]|969)")) return false;
+        }
+        if (ingredients.toLowerCase(Locale.ROOT).matches("(?s).*(?:палмов|palm oil|palm fat|хидрогенир|hydrogenated).*")) return false;
+        if (fermented(tags, name)) return sugars <= 6 && saturated <= 7;
+        return GOOD_FIRST.matcher(ingredients.trim()).find() || GOOD_TAGS.matcher(tags).find();
     }
 
     private static Nutrition of(JSONObject values, List<String> categories, String name, String ingredients, String grade) {
@@ -108,12 +153,14 @@ final class Nutrition {
             letter.ready = true;
             return letter;
         }
-        boolean drink = categories.contains("en:beverages");
+        // Айрянът и кефирът без захар се оценяват като киселото мляко, а не като напитките, които се сравняват с вода.
+        boolean drink = categories.contains("en:beverages") && !(fermented(tags, name) && sugars <= 6 && !ADDED_SUGAR.matcher(ingredients).find());
         double fruit = values.optDouble("fruits-vegetables-legumes-estimate-from-ingredients_100g", 0);
         int energyPoints = points(energy, drink ? DRINK_ENERGY : ENERGY);
         int sugarPoints = points(sugars, drink ? DRINK_SUGARS : SUGARS);
         int fatPoints = steps(saturated, 1, 10);
-        int saltPoints = steps(salt, 0.2, 20);
+        // До 1 г сол се брои наполовина; над това всеки грам тежи изцяло.
+        int saltPoints = steps(salt <= 1 ? salt / 2 : salt - 0.5, 0.2, 20);
         int proteinPoints = points(proteins, drink ? DRINK_PROTEINS : PROTEINS);
         if (RED_MEAT.matcher(ingredients).find()) proteinPoints = Math.min(2, proteinPoints);
         int fibrePoints = Double.isNaN(fibre) ? 0 : points(fibre, FIBRE);
@@ -179,7 +226,8 @@ final class Nutrition {
 
     /** Какво означава оценката, с думи. */
     String summary() {
-        String bonus = organic ? "\n\n" + Lang.t("Био производство: +10 точки, най-много до 100. Бонусът е избор на приложението, не е част от алгоритъма.") : "";
+        String extra = advised ? "\n\n" + Lang.t("Препоръчвана храна: +10 точки, най-много до 100. Получават ги ферментиралото мляко, бобовите, пълнозърнестите, ядките, рибата, плодовете и зеленчуците без добавена захар и без много сол. Бонусът е избор на приложението, не е част от алгоритъма.") : "";
+        String bonus = extra + (organic ? "\n\n" + Lang.t("Био производство: +10 точки, най-много до 100. Бонусът е избор на приложението, не е част от алгоритъма.") : "");
         if (ready) return Lang.t("За този продукт е взета готовата оценка от базата.") + bonus;
         return Lang.t("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.") + " "
                 + Lang.t("100 е най-добре, 0 е най-зле: от 65 нагоре е добре, от 45 до 64 е средно, под 45 е слабо.")

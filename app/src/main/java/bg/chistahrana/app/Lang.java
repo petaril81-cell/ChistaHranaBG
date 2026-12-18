@@ -159,6 +159,9 @@ final class Lang {
         ENGLISH.put("Няма данни за калории, белтъчини и другите стойности. Снимай таблицата „Хранителна информация“ и ще я сметна.", "No data on calories, protein and the other values. Photograph the nutrition table to calculate it.");
         ENGLISH.put("За оценката липсва само:", "Only this is missing for the score:");
         ENGLISH.put("Снимай таблицата пак, останалото вече е запазено.", "Photograph the table again, the rest is already saved.");
+        ENGLISH.put("Препоръчвана храна", "Recommended food");
+        ENGLISH.put("препоръчвана храна", "recommended food");
+        ENGLISH.put("Препоръчвана храна: +10 точки, най-много до 100. Получават ги ферментиралото мляко, бобовите, пълнозърнестите, ядките, рибата, плодовете и зеленчуците без добавена захар и без много сол. Бонусът е избор на приложението, не е част от алгоритъма.", "Recommended food: +10 points, up to 100 at most. It goes to fermented milk, legumes, whole grains, nuts, fish, fruit and vegetables without added sugar or much salt. The bonus is this app's choice and not part of the algorithm.");
         ENGLISH.put("Био производство", "Organic");
         ENGLISH.put("био производство", "organic");
         ENGLISH.put("Био производство: +10 точки, най-много до 100. Бонусът е избор на приложението, не е част от алгоритъма.",
@@ -187,10 +190,10 @@ final class Lang {
         ENGLISH.put("Всеки продукт започва от", "Every product starts at");
         ENGLISH.put("Съставка с висок риск: най-малко", "High-risk ingredient: at least");
         ENGLISH.put("Крайна оценка", "Final score");
-        ENGLISH.put("0 е най-добре, 100 е най-зле. Над 50: по-добре избягвай. До 50: консумирай умерено. Добър избор е до 25, ако няма вредни съставки и нищо не добавя 10 или повече точки.",
-                "0 is best, 100 is worst. Above 50: better avoid. Up to 50: eat in moderation. Good choice is up to 25, if there are no harmful ingredients and nothing adds 10 or more points.");
-        ENGLISH.put("Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 25, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
-                "Points added: trans fats 40, titanium dioxide 30, nitrites 25, processed meat 25, high salt 25, nitrates 15, high saturated fat 15, high sugar 10, palm oil 10, synthetic colours 10, sulphites 10, ultra-processed food 10, phosphates 7, sorbates 5, aspartame 5. Medium amounts of salt, fat or sugar add half. The total never exceeds 100.");
+        ENGLISH.put("0 е най-добре, 100 е най-зле. Над 50: по-добре избягвай. До 50: консумирай умерено. Добър избор е до 25, ако няма вредни съставки и нищо не добавя 10 или повече точки. Над 1 г сол на 100 г: консумирай умерено.",
+                "0 is best, 100 is worst. Above 50: better avoid. Up to 50: eat in moderation. Good choice is up to 25, if there are no harmful ingredients and nothing adds 10 or more points. Over 1 g of salt per 100 g: eat in moderation.");
+        ENGLISH.put("Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
+                "Points added: trans fats 40, titanium dioxide 30, nitrites 25, processed meat 25, high salt 15, nitrates 15, high saturated fat 15, high sugar 10, palm oil 10, synthetic colours 10, sulphites 10, ultra-processed food 10, phosphates 7, sorbates 5, aspartame 5. Medium amounts of salt, fat or sugar add half. The total never exceeds 100.");
         ENGLISH.put("Точките са избор на приложението според известния риск, не са официален стандарт.", "The points are this app's own choice based on known risk, not an official standard.");
         ENGLISH.put("Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.",
                 "Calories, sugars, saturated fat and salt lower the score. Protein, fibre, fruit and vegetables raise it.");
@@ -207,8 +210,8 @@ final class Lang {
         ENGLISH.put("Източници", "Sources");
         ENGLISH.put("Данните за продуктите са от Open Food Facts, по лиценза Open Database License, а снимките им по CC BY-SA. Допълват се от USDA FoodData Central.",
                 "Product data comes from Open Food Facts under the Open Database License, and their photos under CC BY-SA. USDA FoodData Central fills some gaps.");
-        ENGLISH.put("Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с леки промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.",
-                "Nutritional quality uses our own formula, based on a public European algorithm from 2023 with small changes. This app is not affiliated with or endorsed by its authors. The points for harmful ingredients are this app's own choice, informed by EFSA, IARC and WHO opinions.");
+        ENGLISH.put("Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с наши промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.",
+                "Nutritional quality uses our own formula, based on a public European algorithm from 2023 with changes of our own. This app is not affiliated with or endorsed by its authors. The points for harmful ingredients are this app's own choice, informed by EFSA, IARC and WHO opinions.");
         ENGLISH.put("Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.", "Text is read with PP-OCRv5 and ONNX Runtime, barcodes with ZXing.");
         ENGLISH.put("Не е медицински съвет", "Not medical advice");
         ENGLISH.put("Оценките са ориентировъчни и може да съдържат грешки. Приложението не поставя диагнози и не замества лекар или диетолог. При алергия, заболяване или бременност винаги чети етикета и питай лекар.",

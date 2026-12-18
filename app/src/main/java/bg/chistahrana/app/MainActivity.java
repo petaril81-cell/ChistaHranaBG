@@ -526,7 +526,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/5.8 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/5.9 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -654,7 +654,7 @@ public class MainActivity extends Activity {
         paragraph(sources, "Данните за продуктите са от Open Food Facts, по лиценза Open Database License, а снимките им по CC BY-SA. Допълват се от USDA FoodData Central.");
         sources.addView(link("Open Food Facts", "https://world.openfoodfacts.org/terms-of-use"));
         sources.addView(link("USDA FoodData Central", "https://fdc.nal.usda.gov"));
-        paragraph(sources, "Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с леки промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.");
+        paragraph(sources, "Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с наши промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.");
         paragraph(sources, "Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.");
         LinearLayout health = card(Color.WHITE);
         health.addView(text(Lang.t("Не е медицински съвет"), 19, TEXT, true));
@@ -753,8 +753,8 @@ public class MainActivity extends Activity {
         if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-малко"), "51", RED);
         detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), RED);
         for (String line : new String[]{"0 е най-добре, 100 е най-зле. Над 50: по-добре избягвай. До 50: консумирай умерено. "
-                + "Добър избор е до 25, ако няма вредни съставки и нищо не добавя 10 или повече точки.",
-                "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 25, нитрати 15, много наситени мазнини 15, "
+                + "Добър избор е до 25, ако няма вредни съставки и нищо не добавя 10 или повече точки. Над 1 г сол на 100 г: консумирай умерено.",
+                "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, "
                 + "много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. "
                 + "При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
                 "Точките са избор на приложението според известния риск, не са официален стандарт."}) {
