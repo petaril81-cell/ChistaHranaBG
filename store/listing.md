@@ -3,6 +3,7 @@
 Приложение: **Pure Food** · пакет `bg.chistahrana.app` · безплатно · без реклами · без регистрация
 Категория: Google Play „Здраве и фитнес“ · Samsung „Здраве/Фитнес“ · Huawei и Xiaomi „Здраве“ или „Храна“
 Имейл за контакт: petaril81@gmail.com
+Общи условия: https://petaril81-cell.github.io/ChistaHranaBG/terms.html
 Политика за поверителност: https://petaril81-cell.github.io/ChistaHranaBG/privacy.html
 
 ## Български
@@ -34,7 +35,7 @@
 • Снимките не напускат телефона
 • 12 езика, сред тях български, английски, немски, испански и италиански
 
-Данните за продуктите са от Open Food Facts (лиценз ODbL) и USDA FoodData Central и може да са непълни. Оценките са ориентировъчни, не са медицински съвет и не заместват лекар или диетолог. При алергия винаги чети етикета.
+Данните за продуктите са от Open Food Facts (лиценз ODbL) и USDA FoodData Central и може да са непълни. Оценките са наше мнение и са ориентировъчни, не са медицински съвет и не заместват лекар или диетолог. При алергия винаги чети етикета.
 
 ## English
 
@@ -65,7 +66,7 @@ SIMPLE AND PRIVATE
 • Photos never leave your phone
 • 12 languages, including English, Spanish, German, Italian and Arabic
 
-Product data comes from Open Food Facts (ODbL licence) and USDA FoodData Central and may be incomplete. The scores are a guide, not medical advice, and do not replace a doctor or dietitian. If you have an allergy, always read the label.
+Product data comes from Open Food Facts (ODbL licence) and USDA FoodData Central and may be incomplete. The scores are our opinion and a guide, not medical advice, and do not replace a doctor or dietitian. If you have an allergy, always read the label.
 
 ## Отговори за Google Play Console
 

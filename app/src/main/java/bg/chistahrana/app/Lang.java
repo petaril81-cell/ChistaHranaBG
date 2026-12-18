@@ -162,6 +162,13 @@ final class Lang {
         ENGLISH.put("Препоръчвана храна", "Recommended food");
         ENGLISH.put("препоръчвана храна", "recommended food");
         ENGLISH.put("Препоръчвана храна: +10 точки, най-много до 100. Получават ги ферментиралото мляко, бобовите, пълнозърнестите, ядките, рибата, плодовете и зеленчуците без добавена захар и без много сол. Бонусът е избор на приложението, не е част от алгоритъма.", "Recommended food: +10 points, up to 100 at most. It goes to fermented milk, legumes, whole grains, nuts, fish, fruit and vegetables without added sugar or much salt. The bonus is this app's choice and not part of the algorithm.");
+        ENGLISH.put("Оценките са мнение", "The scores are an opinion");
+        ENGLISH.put("Оценките изразяват мнението на Pure Food, изчислено по един и същ метод за всички продукти. Те не са твърдение, че продуктът е опасен, некачествен или незаконен. Съставките в него може да са разрешени в твоята държава.", "The scores express the opinion of Pure Food, calculated with the same method for every product. They do not claim that a product is dangerous, of poor quality or illegal. Its ingredients may be permitted in your country.");
+        ENGLISH.put("Имената и марките принадлежат на собствениците си и се показват само за да се разпознае продуктът. Приложението не е свързано с производителите, не е одобрено от тях и не получава пари за оценките.", "Names and brands belong to their owners and are shown only to identify the product. The app is not affiliated with or endorsed by the manufacturers and receives no money for scores.");
+        ENGLISH.put("Данните може да са грешни или остарели, а производителят може да е сменил състава. Винаги важи етикетът на опаковката.", "The data may be wrong or out of date, and the manufacturer may have changed the recipe. The label on the pack always takes precedence.");
+        ENGLISH.put("Съобщи за грешка", "Report an error");
+        ENGLISH.put("Условия за ползване", "Terms of use");
+        ENGLISH.put("Оценката е мнение по наш метод, а не твърдение, че продуктът е опасен.", "The score is an opinion based on our method, not a claim that the product is dangerous.");
         ENGLISH.put("Био производство", "Organic");
         ENGLISH.put("био производство", "organic");
         ENGLISH.put("Био производство: +10 точки, най-много до 100. Бонусът е избор на приложението, не е част от алгоритъма.",

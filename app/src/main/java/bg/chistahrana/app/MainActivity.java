@@ -526,7 +526,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/5.9 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/6.0 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -619,7 +619,7 @@ public class MainActivity extends Activity {
                 });
             }
         }
-        TextView note = text(Lang.t("Данни: Open Food Facts и USDA, може да са непълни. При алергия гледай етикета. Оценката е ориентировъчна, не е медицински съвет."),
+        TextView note = text(Lang.t("Данни: Open Food Facts и USDA, може да са непълни. При алергия гледай етикета. Оценката е ориентировъчна, не е медицински съвет.") + " " + Lang.t("Оценката е мнение по наш метод, а не твърдение, че продуктът е опасен."),
                 12, MUTED, false);
         note.setPadding(dp(4), dp(14), dp(4), 0);
         results.addView(note);
@@ -627,6 +627,7 @@ public class MainActivity extends Activity {
         TextView source = link(p.optBoolean("from_photo") && !p.optBoolean("also_in_database") ? "Open Food Facts" : "© Open Food Facts contributors (ODbL)",
                 barcode.isEmpty() ? "https://world.openfoodfacts.org" : "https://world.openfoodfacts.org/product/" + barcode);
         results.addView(source);
+        results.addView(reportLink());
         showAboutLink();
     }
 
@@ -656,6 +657,13 @@ public class MainActivity extends Activity {
         sources.addView(link("USDA FoodData Central", "https://fdc.nal.usda.gov"));
         paragraph(sources, "Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с наши промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.");
         paragraph(sources, "Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.");
+        LinearLayout opinion = card(Color.WHITE);
+        opinion.addView(text(Lang.t("Оценките са мнение"), 19, TEXT, true));
+        paragraph(opinion, "Оценките изразяват мнението на Pure Food, изчислено по един и същ метод за всички продукти. Те не са твърдение, че продуктът е опасен, некачествен или незаконен. Съставките в него може да са разрешени в твоята държава.");
+        paragraph(opinion, "Имената и марките принадлежат на собствениците си и се показват само за да се разпознае продуктът. Приложението не е свързано с производителите, не е одобрено от тях и не получава пари за оценките.");
+        paragraph(opinion, "Данните може да са грешни или остарели, а производителят може да е сменил състава. Винаги важи етикетът на опаковката.");
+        opinion.addView(reportLink());
+        opinion.addView(link(Lang.t("Условия за ползване"), "https://petaril81-cell.github.io/ChistaHranaBG/terms.html"));
         LinearLayout health = card(Color.WHITE);
         health.addView(text(Lang.t("Не е медицински съвет"), 19, TEXT, true));
         paragraph(health, "Оценките са ориентировъчни и може да съдържат грешки. Приложението не поставя диагнози и не замества лекар или диетолог. При алергия, заболяване или бременност винаги чети етикета и питай лекар.");
@@ -663,6 +671,11 @@ public class MainActivity extends Activity {
             results.removeAllViews();
             if (barcode.isEmpty()) showAboutLink(); else loadProduct();
         });
+    }
+
+    /** Всеки, и производителите, може да поиска поправка. */
+    private TextView reportLink() {
+        return link(Lang.t("Съобщи за грешка"), "mailto:petaril81@gmail.com?subject=" + Uri.encode(("Pure Food " + barcode).trim()));
     }
 
     private void paragraph(LinearLayout card, String words) {
