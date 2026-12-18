@@ -117,8 +117,8 @@ final class Lang {
         ENGLISH.put("Данни: Open Food Facts и USDA, може да са непълни. При алергия гледай етикета. Оценката е ориентировъчна, не е медицински съвет.", "Data: Open Food Facts and USDA, may be incomplete. If you have an allergy, check the label. The score is a guide, not medical advice.");
         ENGLISH.put("от 0 до 100", "out of 100");
         ENGLISH.put("Съставките не са въведени в базата.", "The ingredients are not in the database.");
-        ENGLISH.put("✓ Няма открити вредни съставки", "✓ No harmful ingredients found");
-        ENGLISH.put("⚠ Вредно в този продукт", "⚠ Harmful in this product");
+        ENGLISH.put("✓ Няма открити рискови съставки", "✓ No ingredients of concern found");
+        ENGLISH.put("⚠ Рискови съставки", "⚠ Ingredients of concern");
         ENGLISH.put("На телефона няма приложение за камера.", "This phone has no camera app.");
         ENGLISH.put("Чета съставките…", "Reading the ingredients…");
         ENGLISH.put("Снимката не се чете добре", "The photo is hard to read");
@@ -127,7 +127,7 @@ final class Lang {
         ENGLISH.put("Този продукт го няма в базите", "This product is not in the databases");
         ENGLISH.put("Снимай съставките на опаковката и ще го оценя веднага. Следващия път е нужен само баркодът.", "Photograph the ingredients on the pack to get a score right away. Next time the barcode is enough.");
         ENGLISH.put("Съставките в базата не са ясни", "The ingredients in the database are unclear");
-        ENGLISH.put("Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати вредни съставки, сравни с опаковката.", "Read from a photo, but part of the text is unclear. Harmful ingredients may be missing, compare it with the pack.");
+        ENGLISH.put("Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати рискови съставки, сравни с опаковката.", "Read from a photo, but part of the text is unclear. Ingredients of concern may be missing, compare it with the pack.");
         ENGLISH.put("Прочетено от снимка. Ако нещо не съвпада с опаковката, снимай пак.", "Read from a photo. If something does not match the pack, take the photo again.");
         ENGLISH.put("Не разпознах достатъчно съставки", "Not enough ingredients recognised");
         ENGLISH.put("Грешка при четенето", "Reading error");
@@ -136,7 +136,7 @@ final class Lang {
         ENGLISH.put("Назад към продукта", "Back to the product");
         ENGLISH.put("Върни съставките от базата", "Use the database ingredients again");
         ENGLISH.put("Съставките са от база данни. Ако на опаковката пише друго, снимай ги и ще преизчисля оценката.", "These ingredients come from a database. If the pack says something else, photograph them to recalculate the score.");
-        ENGLISH.put("Снимай съставките, за да проверя и за вредни добавки.", "Photograph the ingredients so harmful additives can be checked too.");
+        ENGLISH.put("Снимай съставките, за да проверя и за рискови добавки.", "Photograph the ingredients so additives of concern can be checked too.");
         ENGLISH.put("Снимай пак", "Take another photo");
         ENGLISH.put("Сорбати", "Sorbates");
         ENGLISH.put("В голямо френско наблюдение са свързани с повече случаи на рак. Не е доказано, че са причината.", "Linked to more cancer cases in a large French cohort. They are not proven to be the cause.");
@@ -150,7 +150,7 @@ final class Lang {
         ENGLISH.put("сол", "salt");
         ENGLISH.put("калории", "calories");
         ENGLISH.put("подсладители", "sweeteners");
-        ENGLISH.put("Оценка за вредни съставки", "Harmful ingredients score");
+        ENGLISH.put("Оценка за рискови съставки", "Ingredients of concern score");
         ENGLISH.put("Най-малко 51 от 100, защото има съставка с висок риск", "At least 51 out of 100, because of a high-risk ingredient");
         ENGLISH.put("Добавки (Е-номера)", "Additives (E-numbers)");
         ENGLISH.put("няма я в нашия списък", "not in our list");
@@ -197,8 +197,8 @@ final class Lang {
         ENGLISH.put("Всеки продукт започва от", "Every product starts at");
         ENGLISH.put("Съставка с висок риск: най-малко", "High-risk ingredient: at least");
         ENGLISH.put("Крайна оценка", "Final score");
-        ENGLISH.put("0 е най-добре, 100 е най-зле. Над 50: по-добре избягвай. До 50: консумирай умерено. Добър избор е до 25, ако няма вредни съставки и нищо не добавя 10 или повече точки. Над 1 г сол на 100 г: консумирай умерено.",
-                "0 is best, 100 is worst. Above 50: better avoid. Up to 50: eat in moderation. Good choice is up to 25, if there are no harmful ingredients and nothing adds 10 or more points. Over 1 g of salt per 100 g: eat in moderation.");
+        ENGLISH.put("0 е най-добре, 100 е най-зле. Над 50: по-добре избягвай. До 50: консумирай умерено. Добър избор е до 25, ако няма рискови съставки и нищо не добавя 10 или повече точки. Над 1 г сол на 100 г: консумирай умерено.",
+                "0 is best, 100 is worst. Above 50: better avoid. Up to 50: eat in moderation. Good choice is up to 25, if there are no ingredients of concern and nothing adds 10 or more points. Over 1 g of salt per 100 g: eat in moderation.");
         ENGLISH.put("Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
                 "Points added: trans fats 40, titanium dioxide 30, nitrites 25, processed meat 25, high salt 15, nitrates 15, high saturated fat 15, high sugar 10, palm oil 10, synthetic colours 10, sulphites 10, ultra-processed food 10, phosphates 7, sorbates 5, aspartame 5. Medium amounts of salt, fat or sugar add half. The total never exceeds 100.");
         ENGLISH.put("Точките са избор на приложението според известния риск, не са официален стандарт.", "The points are this app's own choice based on known risk, not an official standard.");
@@ -217,8 +217,8 @@ final class Lang {
         ENGLISH.put("Източници", "Sources");
         ENGLISH.put("Данните за продуктите са от Open Food Facts, по лиценза Open Database License, а снимките им по CC BY-SA. Допълват се от USDA FoodData Central.",
                 "Product data comes from Open Food Facts under the Open Database License, and their photos under CC BY-SA. USDA FoodData Central fills some gaps.");
-        ENGLISH.put("Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с наши промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.",
-                "Nutritional quality uses our own formula, based on a public European algorithm from 2023 with changes of our own. This app is not affiliated with or endorsed by its authors. The points for harmful ingredients are this app's own choice, informed by EFSA, IARC and WHO opinions.");
+        ENGLISH.put("Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с наши промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за рисковите съставки са избор на приложението според становища на EFSA, IARC и СЗО.",
+                "Nutritional quality uses our own formula, based on a public European algorithm from 2023 with changes of our own. This app is not affiliated with or endorsed by its authors. The points for ingredients of concern are this app's own choice, informed by EFSA, IARC and WHO opinions.");
         ENGLISH.put("Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.", "Text is read with PP-OCRv5 and ONNX Runtime, barcodes with ZXing.");
         ENGLISH.put("Не е медицински съвет", "Not medical advice");
         ENGLISH.put("Оценките са ориентировъчни и може да съдържат грешки. Приложението не поставя диагнози и не замества лекар или диетолог. При алергия, заболяване или бременност винаги чети етикета и питай лекар.",

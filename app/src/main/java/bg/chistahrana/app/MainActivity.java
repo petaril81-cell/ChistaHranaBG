@@ -526,7 +526,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/6.0 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/6.1 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -602,14 +602,14 @@ public class MainActivity extends Activity {
         showIngredients(id, p);
         if (!p.optBoolean("from_photo") && (understood || !score.harmful.isEmpty())) {
             LinearLayout card = card(Color.WHITE);
-            card.addView(text(Lang.t(ingredients.isEmpty() ? "Снимай съставките, за да проверя и за вредни добавки."
+            card.addView(text(Lang.t(ingredients.isEmpty() ? "Снимай съставките, за да проверя и за рискови добавки."
                     : "Съставките са от база данни. Ако на опаковката пише друго, снимай ги и ще преизчисля оценката."), 14, MUTED, false));
             secondary(card, "Снимай съставките", this::takePhoto);
         }
         if (p.optBoolean("from_photo")) {
             LinearLayout card = card(Color.WHITE);
             card.addView(text(Lang.t(rough ? "Прочетено от снимка, но някои съставки не са разпознати. Оценката е само приблизителна, сравни с опаковката."
-                    : p.optInt("unclear") > 0 ? "Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати вредни съставки, сравни с опаковката."
+                    : p.optInt("unclear") > 0 ? "Прочетено от снимка, но част от текста не е ясна. Може да има пропуснати рискови съставки, сравни с опаковката."
                     : "Прочетено от снимка. Ако нещо не съвпада с опаковката, снимай пак."), 14, MUTED, false));
             secondary(card, "Снимай пак", this::takePhoto);
             if (p.optBoolean("also_in_database")) {
@@ -655,7 +655,7 @@ public class MainActivity extends Activity {
         paragraph(sources, "Данните за продуктите са от Open Food Facts, по лиценза Open Database License, а снимките им по CC BY-SA. Допълват се от USDA FoodData Central.");
         sources.addView(link("Open Food Facts", "https://world.openfoodfacts.org/terms-of-use"));
         sources.addView(link("USDA FoodData Central", "https://fdc.nal.usda.gov"));
-        paragraph(sources, "Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с наши промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за вредните съставки са избор на приложението според становища на EFSA, IARC и СЗО.");
+        paragraph(sources, "Полезността се смята по собствена формула, която стъпва на публичен европейски алгоритъм от 2023 г. с наши промени. Приложението не е свързано с авторите му и не е одобрено от тях. Точките за рисковите съставки са избор на приложението според становища на EFSA, IARC и СЗО.");
         paragraph(sources, "Текстът се чете с PP-OCRv5 и ONNX Runtime, баркодът със ZXing.");
         LinearLayout opinion = card(Color.WHITE);
         opinion.addView(text(Lang.t("Оценките са мнение"), 19, TEXT, true));
@@ -740,7 +740,7 @@ public class MainActivity extends Activity {
         int color = good ? GREEN : score.value <= 50 ? AMBER : RED;
         LinearLayout card = card(Color.WHITE);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView heading = text(Lang.t("Оценка за вредни съставки"), 16, MUTED, true);
+        TextView heading = text(Lang.t("Оценка за рискови съставки"), 16, MUTED, true);
         heading.setGravity(Gravity.CENTER);
         heading.setPadding(0, 0, 0, dp(10));
         card.addView(heading);
@@ -766,7 +766,7 @@ public class MainActivity extends Activity {
         if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-малко"), "51", RED);
         detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), RED);
         for (String line : new String[]{"0 е най-добре, 100 е най-зле. Над 50: по-добре избягвай. До 50: консумирай умерено. "
-                + "Добър избор е до 25, ако няма вредни съставки и нищо не добавя 10 или повече точки. Над 1 г сол на 100 г: консумирай умерено.",
+                + "Добър избор е до 25, ако няма рискови съставки и нищо не добавя 10 или повече точки. Над 1 г сол на 100 г: консумирай умерено.",
                 "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, "
                 + "много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. "
                 + "При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
@@ -784,11 +784,11 @@ public class MainActivity extends Activity {
         if (items.isEmpty()) {
             LinearLayout card = card(Color.WHITE);
             card.addView(unknown ? text(Lang.t("Съставките не са въведени в базата."), 16, TEXT, false)
-                    : text(Lang.t("✓ Няма открити вредни съставки"), 18, GREEN, true));
+                    : text(Lang.t("✓ Няма открити рискови съставки"), 18, GREEN, true));
             return;
         }
         LinearLayout card = card(RED);
-        card.addView(text(Lang.t("⚠ Вредно в този продукт"), 19, Color.WHITE, true));
+        card.addView(text(Lang.t("⚠ Рискови съставки"), 19, Color.WHITE, true));
         for (Score.Item item : items) {
             LinearLayout row = new LinearLayout(this);
             row.setPadding(0, dp(12), 0, 0);

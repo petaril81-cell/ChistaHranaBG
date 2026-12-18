@@ -17,7 +17,7 @@
 Какво всъщност има в храната, която купуваш? Насочи камерата към баркода и Pure Food ти показва на разбираем език.
 
 ДВЕ ЯСНИ ОЦЕНКИ
-• Вредни съставки, от 0 до 100: по-ниското е по-добре.
+• Рискови съставки, от 0 до 100: по-ниското е по-добре.
 • Полезност, от 0 до 100: по-високото е по-добре.
 С бутона „Как е оценено?“ виждаш точно кое с колко е променило оценката.
 
@@ -48,7 +48,7 @@
 What is really in the food you buy? Point the camera at the barcode and Pure Food shows you in plain words.
 
 TWO CLEAR SCORES
-• Harmful ingredients, 0 to 100: lower is better.
+• Ingredients of concern, 0 to 100: lower is better.
 • Nutritional quality, 0 to 100: higher is better.
 Tap “How is this scored?” to see exactly what changed the score and by how much.
 
@@ -102,7 +102,7 @@ Product data comes from Open Food Facts (ODbL licence) and USDA FoodData Central
 ## Снимки на екрана (прави се на телефона)
 
 1. Продукт с двете оценки
-2. Червеният списък с вредните съставки
+2. Червеният списък с рисковите съставки
 3. „Как е оценено?“, отворено
 4. Е-номерата с цветовете
 5. Съставки от снимка на етикет
