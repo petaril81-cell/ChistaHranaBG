@@ -40,6 +40,8 @@ final class Table {
     private static final Pattern MERGED = Pattern.compile("\\p{L}{4,}[^\\d]*?(\\d{1,3}(?:[.,]\\d{1,2})?)\\s?([gг]?)[^\\p{L}\\d]*$");
     /** „Сол“ е къса дума и често се чете с латински букви: „Con 0,8 g“. */
     private static final Pattern MERGED_SALT = Pattern.compile("^[^\\p{L}\\d]*(?:[cс][oо0][nлпh]|salt|sale|sare|salz|sel|sal)[^\\p{L}\\d]+(\\d{1,2}(?:[.,]\\d{1,3})?)\\s?([gг]?)[^\\p{L}\\d]*$", FLAGS);
+    private static final Pattern HEADING = Pattern.compile("^\\D{0,6}\\d{2,4}\\s?(?:ml|мл|m[lл]|м[lл])\\P{L}*$", FLAGS);
+    private static final Pattern DAILY = Pattern.compile("8\\s?400|2\\s?000\\s?\\p{L}|400\\s?kj.*2000", FLAGS);
     private static final Pattern NUMBER = Pattern.compile("^[^\\p{L}\\d]{0,3}(\\d{1,4})(?:\\s?[.,]\\s?(\\d{1,3}))?\\s*(\\p{L}{0,4})[^\\p{L}\\d]*$");
 
     private static final class Place {
@@ -72,6 +74,21 @@ final class Table {
         return Pattern.compile("(?<!\\p{L})(?:" + words + ")(?!\\p{L})" + (roots == null ? "" : "|" + roots), FLAGS);
     }
 
+    /** „2,0“ и „g“ в две парчета: втората част, прочетена като „9“, не е отделно число. */
+    private static boolean split(Place part, List<Place> values) {
+        if (part.merged || part.decimal || part.digits.length() != 1) return false;
+        for (Place value : values) {
+            if (value == part || value.merged || value.cell.width < part.cell.width) continue;
+            double dx = part.cell.x - value.cell.x;
+            double dy = part.cell.y - value.cell.y;
+            double along = dx * value.cell.ux + dy * value.cell.uy;
+            double across = -dx * value.cell.uy + dy * value.cell.ux;
+            double gap = along - (value.cell.width + part.cell.width) / 2;
+            if (along > 0 && gap < 0.5 * value.cell.height && Math.abs(across) < 0.5 * value.cell.height) return true;
+        }
+        return false;
+    }
+
     /** Стойностите по реда на константите, NaN за непрочетените; null, ако не прилича на таблица или сметката не излиза. */
     static double[] read(List<Ocr.Cell> cells, Probe probe) throws Exception {
         List<Place> labels = new ArrayList<>();
@@ -95,6 +112,8 @@ final class Table {
             }
             if (type < 0 && WHICH.matcher(text).find()) type = OF_WHICH;
             if (type < 0) continue;
+            // „…мляко, вода, сол, млечни закваски…“ е от съставките, а не ред в таблицата.
+            if (type == SALT && text.indexOf(',') >= 0 && text.trim().length() > 12) continue;
             Place label = new Place();
             label.cell = cell;
             label.type = type;
@@ -112,10 +131,27 @@ final class Table {
             ux += cell.ux * cell.width;
             uy += cell.uy * cell.width;
         }
+        List<Place> whole = new ArrayList<>();
+        for (Place value : values) if (!split(value, values) && !(value.unit.equals("a") && !value.decimal)) whole.add(value);
+        values = whole;
         if (labels.size() < 3 || values.size() < 3) return null;
         double length = Math.hypot(ux, uy);
         ux /= length;
         uy /= length;
+        // На извита бутилка надписите са наклонени различно от самите редове: дългите редове наоколо показват посоката по-вярно.
+        double allX = 0;
+        double allY = 0;
+        for (Ocr.Cell cell : cells) {
+            if (cell.confidence < 0.6 || cell.width < 3 * cell.height || cell.ux * ux + cell.uy * uy < 0.94) continue;
+            double weight = cell.width * cell.width / cell.height;
+            allX += cell.ux * weight;
+            allY += cell.uy * weight;
+        }
+        length = Math.hypot(allX, allY);
+        if (length > 0) {
+            ux = allX / length;
+            uy = allY / length;
+        }
         for (Place value : values) {
             double half = value.merged ? value.cell.width / 2 - value.cell.height : 0;
             value.along = value.cell.x * ux + value.cell.y * uy + half;
@@ -163,7 +199,8 @@ final class Table {
             // „2203 kJ / 527 kcal“ в едно парче; при две колони първата е за 100 г.
             double first = Double.MAX_VALUE;
             for (Ocr.Cell cell : cells) {
-                if (value(cell) != null) continue;
+                // „(8400 kJ / 2000 kcal)“ е препоръчителният дневен прием.
+                if (value(cell) != null || DAILY.matcher(cell.text).find()) continue;
                 double joules = Label.energy(Label.letters(cell.text));
                 double along = cell.x * ux + cell.y * uy;
                 if (Double.isNaN(joules) || along > first) continue;
@@ -221,7 +258,7 @@ final class Table {
                     Place again = row.again[0];
                     if (again != null && (!weak || again.decimal && (int) again.number == (int) value.number)) matched[k] = again;
                 }
-                double[] total = {cost[0] + 0.15 * Math.abs(shift) / line};
+                double[] total = {1.8 * cost[0] + 0.15 * Math.abs(shift) / line};
                 double[] read = resolve(variant, matched, result[ENERGY], units, total);
                 if (total[0] < least - 1e-9) {
                     least = total[0];
@@ -330,6 +367,8 @@ final class Table {
     }
 
     private static Place value(Ocr.Cell cell) {
+        // „100 ml“ е заглавието на колоната, а не стойност.
+        if (HEADING.matcher(cell.text.trim()).find()) return null;
         // „8,4 g“ понякога се чете като „8Ag“.
         Matcher matcher = NUMBER.matcher(cell.text.trim().replaceAll("(?<=\\d)[AА](?=\\s?[gг]$)", ",4"));
         if (cell.confidence < 0.55 || !matcher.find()) return null;
