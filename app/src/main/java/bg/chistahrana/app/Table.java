@@ -32,7 +32,7 @@ final class Table {
     private static final Pattern[] NAMES = {
             name("energetick[áa]|energetyczna|brennwert|valeur|valor energ[ée]tico", "енерг|energ|энерг|калорийн"),
             name(Label.FAT, "мазнин"), name(Label.SATURATED, "насит|насыщ|киселин|saturat|sturat|ges[äa]ttigt"),
-            name(Label.CARBS, "въгле|лехидр|углевод|carbohydr|kohlenhydr"), name(Label.SUGARS, "захар|сахар|sugars"),
+            name(Label.CARBS, "въгле|лехидр|углевод|carbohydr|kohlenhydr"), name(Label.SUGARS, "захар|сахар|sugars|[z3з]a[xh]a[pr]"),
             name(Label.POLYOLS, "полиол|polyol|кои\\p{L}*\\s?пол"), name(Label.FIBRE, "влакнин|волокна|клетчат"), name(Label.PROTEINS, "белт[ъь]|protein|рготе"), name(Label.SALT, "^[^\\p{L}\\d]*[cс][oо0][nлпh](?![\\p{L}])(?=[^\\p{L}]*\\p{L}{0,2}[^\\p{L}]*$)")};
     /** „От които“ без разчетена дума след него: след мазнините са наситените, след въглехидратите захарите и полиолите. */
     private static final Pattern WHICH = Pattern.compile("o[ft]?\\s?which|из\\s?них|в том числе|от\\s?ко|om\\s?ko|davon|(?<!\\p{L})(?:dont|di cui|w tym|z toho|din care)(?!\\p{L})", FLAGS);
@@ -72,6 +72,22 @@ final class Table {
 
     private static Pattern name(String words, String roots) {
         return Pattern.compile("(?<!\\p{L})(?:" + words + ")(?!\\p{L})" + (roots == null ? "" : "|" + roots), FLAGS);
+    }
+
+    /** „Захар, сол, чесън“ над таблицата е ред от съставките, щом същото име го има и под енергията. */
+    private static boolean outside(Place label, List<Place> labels) {
+        Place energy = null;
+        for (Place other : labels) if (other.type == ENERGY && energy == null) energy = other;
+        String text = label.cell.text;
+        boolean list = text.indexOf(',') != text.lastIndexOf(',');
+        boolean above = energy != null && label.across < energy.across - 0.5 * energy.cell.height;
+        if (!list && !above) return false;
+        for (Place other : labels) {
+            if (other == label || other.type != label.type || other.across <= label.across) continue;
+            boolean row = other.cell.text.indexOf(',') == other.cell.text.lastIndexOf(',');
+            if (row && (list || other.across > energy.across)) return true;
+        }
+        return false;
     }
 
     /** „2,0“ и „g“ в две парчета: втората част, прочетена като „9“, не е отделно число. */
@@ -184,7 +200,7 @@ final class Table {
                 else if (seen[CARBS] && !seen[PROTEINS] && seen[SUGARS] && !seen[POLYOLS] && named[POLYOLS]) label.type = POLYOLS;
                 else continue;
             }
-            if (seen[label.type]) continue;
+            if (seen[label.type] || outside(label, labels)) continue;
             seen[label.type] = true;
             rows.add(label);
         }
@@ -215,6 +231,15 @@ final class Table {
         for (Place row : rows) if (row.type != ENERGY) grams.add(row);
         boolean units = false;
         for (Place value : values) units |= isGram(value.unit);
+        // Когато всяко „g“ е прочетено като „9“, мерна единица не се вижда никъде, но всички числа завършват на 9.
+        int nines = 0;
+        int plain = 0;
+        for (Place value : column) {
+            if (value.merged || !value.unit.isEmpty()) continue;
+            plain++;
+            if (value.digits.length() > 1 && value.digits.endsWith("9")) nines++;
+        }
+        units |= nines >= 3 && nines >= 0.75 * plain;
         double[] widths = new double[column.size()];
         for (int i = 0; i < widths.length; i++) widths[i] = column.get(i).merged ? 0 : column.get(i).cell.width;
         Arrays.sort(widths);

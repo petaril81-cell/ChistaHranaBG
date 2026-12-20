@@ -229,7 +229,7 @@ final class Ocr {
         if (finished) {
             // Таблицата с хранителните стойности е от къси редове; чете се, само ако е малка.
             List<Line> rest = new ArrayList<>();
-            for (Line line : lines) if (!seen.contains(line) && line.width < 14 * line.height && line.width > 0.8 * line.height) rest.add(line);
+            for (Line line : lines) if (!seen.contains(line) && line.width < 18 * line.height && line.width > 0.8 * line.height) rest.add(line);
             if (rest.size() <= 40) {
                 recognizeAll(rest);
                 seen.addAll(rest);

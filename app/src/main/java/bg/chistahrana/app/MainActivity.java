@@ -421,7 +421,8 @@ public class MainActivity extends Activity {
                 if (!wantsTable && label.clear()) {
                     title = "Не разпознах достатъчно съставки";
                     JSONObject read = fromLabel(label);
-                    if (estimate(read).usable()) {
+                    // Ясно прочетен списък не се отхвърля заради непозната храна: рисковите съставки в него се виждат и така.
+                    if (accepted(label, read)) {
                         title = "";
                         if (known != null) {
                             JSONObject product = new JSONObject(known.toString());
@@ -506,6 +507,12 @@ public class MainActivity extends Activity {
         return (string(p, "ingredients_text_bg") + " " + string(p, "ingredients_text_en") + " " + string(p, "ingredients_text")).trim();
     }
 
+    private static boolean accepted(Label label, JSONObject read) {
+        Estimate estimate = estimate(read);
+        boolean measured = !Double.isNaN(label.sugars) && !Double.isNaN(label.saturated) && !Double.isNaN(label.salt);
+        return estimate.usable() || label.titled && (measured || label.unclear == 0 && estimate.share() >= 0.2);
+    }
+
     /** Приблизителни захар, мазнини и сол от съставките. */
     private static Estimate estimate(JSONObject p) {
         Estimate estimate = Estimate.fromDatabase(p.optJSONArray("ingredients"));
@@ -525,7 +532,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/6.4 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/6.5 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -572,11 +579,13 @@ public class MainActivity extends Activity {
         }
         boolean understood = measured;
         boolean rough = false;
+        boolean guessed = false;
         if (!measured) {
             // Липсващите захар, мазнини и сол се пресмятат от съставките.
             Estimate estimate = estimate(p);
-            understood = estimate.reliable() || p.optBoolean("from_photo") && estimate.usable();
+            understood = estimate.reliable() || p.optBoolean("from_photo") && (estimate.usable() || p.optInt("unclear") == 0 && estimate.share() >= 0.2);
             rough = understood && !estimate.reliable();
+            guessed = !estimate.usable();
             if (understood) {
                 if (Double.isNaN(sugars)) sugars = estimate.sugars;
                 if (Double.isNaN(saturated)) saturated = estimate.saturated;
@@ -589,7 +598,8 @@ public class MainActivity extends Activity {
                 sugars, level(levels, "sugars", sugars, drink), saturated, level(levels, "saturated-fat", saturated, drink),
                 salt, level(levels, "salt", salt, drink), string(p, "product_name") + " " + string(p, "product_name_bg") + " " + list(p, "categories_tags"));
         if (understood || !score.harmful.isEmpty()) {
-            showScore(score);
+            // При много непознати съставки не се пише „Добър избор“.
+            showScore(score, guessed);
             showHarmful(score, ingredients.isEmpty());
         } else {
             // Неразпознати съставки не бива да изглеждат като добра оценка.
@@ -734,7 +744,7 @@ public class MainActivity extends Activity {
         card.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
-    private void showScore(Score score) {
+    private void showScore(Score score, boolean guessed) {
         LinearLayout card = card(Color.WHITE);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView heading = text(Lang.t("Оценка за рискови съставки"), 16, MUTED, true);
@@ -747,7 +757,7 @@ public class MainActivity extends Activity {
         number.setBackground(round(RED, 70));
         card.addView(number, new LinearLayout.LayoutParams(dp(140), dp(140)));
         // Казва се само доброто: за останалите говорят числото и списъкът.
-        if (score.good()) {
+        if (score.good() && !guessed) {
             TextView words = text(Lang.t("Добър избор"), 22, GREEN, true);
             words.setGravity(Gravity.CENTER);
             words.setPadding(0, dp(10), 0, 0);
@@ -755,7 +765,7 @@ public class MainActivity extends Activity {
         }
         TextView scale = text(Lang.t(score.capped ? "Най-малко 51 от 100, защото има съставка с висок риск" : "от 0 до 100"), 14, MUTED, false);
         scale.setGravity(Gravity.CENTER);
-        scale.setPadding(0, score.good() ? 0 : dp(10), 0, 0);
+        scale.setPadding(0, score.good() && !guessed ? 0 : dp(10), 0, 0);
         card.addView(scale);
         TextView better = text(Lang.t("По-ниското число е по-добре"), 15, TEXT, true);
         better.setGravity(Gravity.CENTER);
