@@ -16,11 +16,11 @@ final class LabelText {
             "серен диоксид|сулфит(?!но)|sulphur dioxide|sulfur dioxide", "метабисулфит|metabisulphite|metabisulfite", "аспартам|aspartame", "фосфорна киселина|phosphoric acid", "дифосфат|diphosphate|pyrophosphate", "трифосфат|triphosphate|tripolyphosphate", "полифосфат|polyphosphate|hexametaphosphate",
             "лецитин|lecithin", "лимонена киселина|citric acid", "натриев (?:би|хидроген)карбонат|сода бикарбонат|sodium bicarbonate|baking soda", "амониев (?:би|хидроген)?карбонат|ammonium (?:bi)?carbonate",
             "аскорбинова киселина|ascorbic acid", "млечна киселина|lactic acid", "калиев сорбат|potassium sorbate", "сорбинова киселина|sorbic acid", "натриев бензоат|sodium benzoate",
-            "мононатриев глутамат|monosodium glutamate", "ксантан|xanthan", "гума гуар|гуарова гума|guar gum", "пектин|pectin", "карагенан|carrageenan", "калциев пропионат|calcium propionate",
+            "мононатриев глутамат|monosodium glutamate", "ксантан|xanthan", "гума гуар|гуарова гума|guar gum", "пектин|pectin", "карагенан|carrageenan", "калциев пропионат|calcium propionate", "калциев хлорид|calcium chloride|(?<!\\p{L})[cс][aа][cс][lлi1]\\s?2(?!\\d)",
             "малтитол|maltitol", "сорбитол|sorbitol", "ксилитол|xylitol", "еритритол|erythritol", "ацесулфам|acesulfame", "сукралоза|sucralose", "захарин(?!\\p{L})|saccharin", "стевиол|steviol",
             "моно- ?и ?диглицериди|mono- and diglycerides", "натриеви фосфати|sodium phosphates?", "калциеви фосфати|calcium phosphates?"};
     private static final int[] CODES = {250, 249, 251, 252, 171, 102, 104, 110, 122, 124, 129, 220, 223, 951, 338, 450, 451, 452,
-            322, 330, 500, 503, 300, 270, 202, 200, 211, 621, 415, 412, 440, 407, 282, 965, 420, 967, 968, 950, 955, 954, 960, 471, 339, 341};
+            322, 330, 500, 503, 300, 270, 202, 200, 211, 621, 415, 412, 440, 407, 282, 509, 965, 420, 967, 968, 950, 955, 954, 960, 471, 339, 341};
 
     /** „Може да съдържа следи от…“ не е съставка. */
     private static final String MAYBE = "(?<!\\p{L})(?:може да съдържа|may contain|puede contener|pode conter|peut contenir|pu[oò] contenere|mo[zż]e zawiera[cć]|poate con[tțţ]ine|m[uůú][zž]e obsahovat|m[oô][zž]e obsahova[tť]|mo[zž]e sadr[zž]avati|lahko vsebuje"

@@ -313,6 +313,7 @@ public class MainActivity extends Activity {
         product.put("from_photo", true);
         product.put("unclear", label.unclear);
         if (label.drink) product.put("categories_tags", new JSONArray().put("en:beverages"));
+        else if (label.cheese) product.put("categories_tags", new JSONArray().put("en:cheeses"));
         String source = TranslateLanguage.fromLanguageTag(label.language);
         if (label.language.equals("bg") || label.language.equals("en") || source == null) return product;
         // Пресмятането познава български и английски, затова другите езици първо се превеждат.
@@ -532,7 +533,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/6.5 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/6.6 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);

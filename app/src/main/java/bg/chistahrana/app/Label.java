@@ -54,6 +54,8 @@ final class Label {
             + "биологично\\s+(?:земеделие|производство)|organic\\s+(?:farming|agriculture|production)|(?:ökologische|biologische)[mnr]?\\s+(?:landbau|anbau|landwirtschaft)|"
             + "agriculture\\s+biologique|agricoltura\\s+biologica|agricultura\\s+ecol[óo]gica|agricultur[ăa]\\s+ecologic[ăa]", FLAGS);
 
+    private static final Pattern CHEESE = Pattern.compile("(?<!\\p{L})(?:кашкавал|сирене|cheese)(?!\\p{L})", FLAGS);
+
     /** Руски текст: две и повече букви, които ги няма в българския, или заглавието „Состав“. */
     private static final Pattern FOREIGN = Pattern.compile("[ыэё](?s:.*)[ыэё]|[їєґ](?s:.*)[їєґ]|(?:і(?s:.*)){4}|[ѓќљњџѕј](?s:.*)[ѓќљњџѕј]|(?<!\\p{L})состав(?!\\p{L})", FLAGS);
     private static final Pattern WEAK_END = Pattern.compile("^(?:най|годен|срок|нет|произв|вносител|дистрибутор|best|net|produced|manufactured|distributed)", FLAGS);
@@ -80,6 +82,32 @@ final class Label {
             if (!start.find() || fixed.length() <= start.end() + 10) return false;
             String list = fixed.substring(start.end());
             return end(list) >= 0 || foreign(list) < list.length();
+        }
+
+        @Override
+        public int values(Ocr.Result result) {
+            return new Label(result).values();
+        }
+
+        @Override
+        public boolean nutrition(String text) {
+            String fixed = letters(text);
+            int names = 0;
+            for (String name : new String[]{FAT, SATURATED, CARBS, PROTEINS}) {
+                if (Pattern.compile("(?<!\\p{L})(?:" + name + ")(?!\\p{L})", FLAGS).matcher(fixed).find()) names++;
+            }
+            return names >= 2;
+        }
+
+        @Override
+        public boolean sentence(String text) {
+            String fixed = letters(text);
+            if (!TABLE.matcher(fixed).find() && !Pattern.compile("хранителн", FLAGS).matcher(fixed).find()) return false;
+            if (Double.isNaN(energy(fixed))) return true;
+            for (String name : new String[]{SATURATED, SUGARS, PROTEINS}) {
+                if (!Pattern.compile("(?<!\\p{L})(?:" + name + ")(?!\\p{L})", FLAGS).matcher(fixed).find()) return true;
+            }
+            return false;
         }
     };
 
@@ -121,6 +149,8 @@ final class Label {
     /** Намерена ли е думата „Съставки“. */
     boolean titled;
     boolean drink;
+    /** Сирене или кашкавал: при тях белтъчините винаги се броят в полезността. */
+    boolean cheese;
     final boolean organic;
     /** Целият прочетен текст, ред по ред. */
     final String all;
@@ -139,6 +169,8 @@ final class Label {
         double[] text = {energy(rows), amount(rows, FAT), amount(rows, SATURATED), amount(rows, CARBS), amount(rows, SUGARS),
                 amount(rows, POLYOLS), amount(rows, FIBRE), amount(rows, PROTEINS), amount(rows, SALT)};
         double[] values = better(recognized.table, text);
+        double[] sentence = Table.sentence(rows);
+        if (sentence != null && Table.sound(sentence) > (values == null ? 0 : Table.sound(values))) values = sentence;
         if (values != null) {
             energy = values[Table.ENERGY];
             sugars = values[Table.SUGARS];
@@ -207,6 +239,9 @@ final class Label {
         boolean slavic = language.equals("ru") || language.equals("uk");
         if (!slavic) best = correct(best.replaceAll("ь(?![оО])(?=\\p{L})", "ъ"));
         ingredients = best.replaceAll("(?<!\\p{L})([Лл])ецити(?!\\p{L})", "$1ецитин").replaceAll("(?<!\\p{L})ка прах(?!\\p{L})", "какао прах");
+        // Овалният знак на мандрата (BG и номер) попада след списъка.
+        ingredients = ingredients.replaceAll("\\s+[BВ]G$", "");
+        cheese = CHEESE.matcher(all).find() && Pattern.compile("^[^,.;]{0,40}(?:мляко|milk)", FLAGS).matcher(ingredients).find();
     }
 
     /** Избира четенето, при което сметката с енергията излиза; null, ако и двете са с видима грешка. */
@@ -230,12 +265,15 @@ final class Label {
         return count;
     }
 
+    /** „kJ“ с латински или кирилски букви; „Ј“ понякога е сръбската буква. */
+    static final Pattern JOULES = Pattern.compile("(?<![\\d.,])(\\d{1,2}\\s\\d{3}|\\d{2,4})(?:[.,]\\d)?\\s*(?:[kк]?\\s?[jј](?!\\p{L})|кдж)", FLAGS);
+
     static double energy(String rows) {
-        Matcher joules = Pattern.compile("(?<![\\d.,])(\\d{1,2}\\s\\d{3}|\\d{2,4})(?:[.,]\\d)?\\s*(?:kj|кдж)", FLAGS).matcher(rows);
+        Matcher joules = JOULES.matcher(rows);
         double value = Double.NaN;
         if (joules.find()) value = Double.parseDouble(joules.group(1).replaceAll("\\s", ""));
         else {
-            Matcher calories = Pattern.compile("(?<![\\d.,])(\\d{1,3})(?:[.,]\\d)?\\s*(?:kcal|ккал)", FLAGS).matcher(rows);
+            Matcher calories = Pattern.compile("(?<![\\d.,])(\\d{1,3})(?:[.,]\\d)?\\s*(?:[kк][cсk][aа][lл1i]|ккал)", FLAGS).matcher(rows);
             if (calories.find()) value = Double.parseDouble(calories.group(1)) * 4.184;
         }
         return value <= 3800 ? value : Double.NaN;

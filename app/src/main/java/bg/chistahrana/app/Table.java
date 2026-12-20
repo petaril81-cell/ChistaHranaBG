@@ -105,6 +105,65 @@ final class Table {
         return false;
     }
 
+    /** Имената в изречение; по-точните се търсят първи. */
+    private static final int[] ORDER = {SATURATED, SUGARS, POLYOLS, FIBRE, PROTEINS, SALT, CARBS, FAT};
+    private static final String[] SENTENCE = new String[NAMES.length];
+    static {
+        SENTENCE[SATURATED] = Label.SATURATED;
+        SENTENCE[SUGARS] = Label.SUGARS + "|захар";
+        SENTENCE[POLYOLS] = Label.POLYOLS;
+        SENTENCE[FIBRE] = Label.FIBRE;
+        SENTENCE[PROTEINS] = Label.PROTEINS + "|белт[ъь][цч]ини?|белт[ъь]ци";
+        SENTENCE[SALT] = Label.SALT + "|con|coл|cол";
+        SENTENCE[CARBS] = Label.CARBS;
+        SENTENCE[FAT] = Label.FAT;
+    }
+
+    /**
+     * Стойностите, изписани в изречение вместо в таблица: „енергийна стойност-1524kJ/367kcal, мазнини-27, 3g, от които…“.
+     * Интервал след запетаята и „g“, прочетено като „9“, са обичайни; null, ако текстът не е такъв.
+     */
+    static double[] sentence(String rows) {
+        Matcher start = Label.JOULES.matcher(rows);
+        if (!start.find()) return null;
+        double energy = Label.energy(rows);
+        if (Double.isNaN(energy)) return null;
+        String text = rows.substring(start.end()).replace(Ocr.UNCLEAR, ' ').replace('\n', ' ');
+        if (text.length() > 700) text = text.substring(0, 700);
+        List<Place> labels = new ArrayList<>();
+        List<Place> values = new ArrayList<>();
+        boolean units = false;
+        int nines = 0;
+        for (int type : ORDER) {
+            Matcher matcher = Pattern.compile("(?<!\\p{L})(?:" + SENTENCE[type] + ")(?!\\p{L})([^\\d]{0,60}?)(\\d{1,3})(?:(?:\\s?[.,:]\\s?|\\s(?=\\d{1,2}\\s?[gгд9]))(\\d{1,3}))?\\s?(гр|gr|[gгд](?!\\p{L}))?", FLAGS).matcher(text);
+            while (matcher.find()) {
+                // Число след друго име е негово, а не на това.
+                boolean other = false;
+                for (int name : ORDER) {
+                    if (name == type || name == FAT && type == SATURATED) continue;
+                    other |= Pattern.compile("(?<!\\p{L})(?:" + SENTENCE[name] + ")(?!\\p{L})", FLAGS).matcher(matcher.group(1)).find();
+                }
+                boolean saturated = type == FAT && Pattern.compile("(?<!\\p{L})(?:" + SENTENCE[SATURATED] + ")\\s*$", FLAGS).matcher(text.substring(0, matcher.start())).find();
+                if (other || saturated) {
+                    matcher.region(matcher.start() + 1, text.length());
+                    continue;
+                }
+                Place label = new Place();
+                label.type = type;
+                labels.add(label);
+                Place value = new Place();
+                value.read(matcher.group(2) + (matcher.group(3) == null ? "" : "." + matcher.group(3)), matcher.group(4) == null ? "" : matcher.group(4));
+                values.add(value);
+                units |= isGram(value.unit);
+                if (value.digits.length() > 1 && value.digits.endsWith("9")) nines++;
+                break;
+            }
+        }
+        if (labels.size() < 4) return null;
+        units |= nines >= 3 && nines >= 0.75 * values.size();
+        return resolve(labels, values.toArray(new Place[0]), energy, units, new double[1]);
+    }
+
     /** Стойностите по реда на константите, NaN за непрочетените; null, ако не прилича на таблица или сметката не излиза. */
     static double[] read(List<Ocr.Cell> cells, Probe probe) throws Exception {
         List<Place> labels = new ArrayList<>();

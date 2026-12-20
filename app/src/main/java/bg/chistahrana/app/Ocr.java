@@ -88,6 +88,15 @@ final class Ocr {
 
         /** Прочетен ли е списъкът докрай. */
         boolean finished(String text);
+
+        /** Колко от петте нужни хранителни стойности са прочетени. */
+        int values(Result result);
+
+        /** Има ли на снимката хранителни стойности. */
+        boolean nutrition(String text);
+
+        /** Започват ли хранителни стойности, които още не са прочетени. */
+        boolean sentence(String text);
     }
 
     /** Знак пред ред, който е разчетен несигурно. */
@@ -134,6 +143,12 @@ final class Ocr {
         this.threads = threads;
         try {
             List<Line> first = detect(0, 0, width, height, Math.min(1, FIRST_SIDE / (double) Math.max(width, height)), false);
+            if (sideways(first) && turn()) {
+                // Късите числа в таблица се намират по-добре, когато редовете са хоризонтални.
+                width = this.width;
+                height = this.height;
+                first = detect(0, 0, width, height, Math.min(1, FIRST_SIDE / (double) Math.max(width, height)), false);
+            }
             List<Line> text = textOnly(first);
             if (text.isEmpty()) text = textOnly(detect(0, 0, width, height, Math.min(1, FIRST_SIDE / (double) Math.max(width, height)), true));
             if (text.isEmpty()) return new Result();
@@ -147,11 +162,53 @@ final class Ocr {
                 if (table == null) table = Table.read(second.result.cells, this::probe);
                 if (second.found && !best.found || second.found == best.found && second.amount() > best.amount() * 1.02) best = second;
                 best.result.table = table;
+            } else if (guide.nutrition(best.result.rows)) {
+                int values = guide.values(best.result);
+                if (values < 5) {
+                    // Съставките са ясни, но в стойностите има пропуски: второто търсене намира други редове.
+                    Attempt second = attempt(text, guide, true);
+                    second.result.table = Table.read(second.result.cells, this::probe);
+                    if (guide.values(second.result) > values) {
+                        best.result.table = second.result.table;
+                        best.result.rows = second.result.rows;
+                        best.result.cells.clear();
+                        best.result.cells.addAll(second.result.cells);
+                    }
+                }
             }
             return best.result;
         } finally {
             this.pixels = null;
         }
+    }
+
+    private static boolean sideways(List<Line> lines) {
+        double across = 0;
+        double along = 0;
+        for (Line line : lines) {
+            if (line.width < 3 * line.height) continue;
+            if (Math.abs(line.uy) > Math.abs(line.ux)) across += line.width;
+            else along += line.width;
+        }
+        return across > 2 * along;
+    }
+
+    /** Завърта снимката на 90°; без достатъчно памет тя остава, както е. */
+    private boolean turn() {
+        int[] turned;
+        try {
+            turned = new int[pixels.length];
+        } catch (OutOfMemoryError e) {
+            return false;
+        }
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) turned[(width - 1 - x) * height + y] = pixels[y * width + x];
+        }
+        pixels = turned;
+        int side = width;
+        width = height;
+        height = side;
+        return true;
     }
 
     private static final class Attempt {
@@ -233,6 +290,15 @@ final class Ocr {
             if (rest.size() <= 40) {
                 recognizeAll(rest);
                 seen.addAll(rest);
+            }
+            if (guide.sentence(text(seen))) {
+                // Стойностите са изписани в изречение: и дългите редове под списъка са нужни.
+                List<Line> wide = new ArrayList<>();
+                for (Line line : lines) if (!seen.contains(line) && line.width >= 18 * line.height) wide.add(line);
+                if (wide.size() <= 20) {
+                    recognizeAll(wide);
+                    seen.addAll(wide);
+                }
             }
         }
         if (!attempt.found) attempt.lines = seen;
@@ -807,6 +873,12 @@ final class Ocr {
             rows.add(row);
         }
         return rows;
+    }
+
+    private static String text(List<Line> lines) {
+        StringBuilder text = new StringBuilder();
+        for (Line line : lines) text.append(line.text).append('\n');
+        return text.toString();
     }
 
     private static String rowText(List<Line> row) {
