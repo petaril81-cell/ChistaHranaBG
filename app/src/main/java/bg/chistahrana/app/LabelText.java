@@ -18,9 +18,17 @@ final class LabelText {
             "аскорбинова киселина|ascorbic acid", "млечна киселина|lactic acid", "калиев сорбат|potassium sorbate", "сорбинова киселина|sorbic acid", "натриев бензоат|sodium benzoate",
             "мононатриев глутамат|monosodium glutamate", "ксантан|xanthan", "гума гуар|гуарова гума|guar gum", "пектин|pectin", "карагенан|carrageenan", "калциев пропионат|calcium propionate", "калциев хлорид|calcium chloride|(?<!\\p{L})[cс][aа][cс][lлi1]\\s?2(?!\\d)",
             "малтитол|maltitol", "сорбитол|sorbitol", "ксилитол|xylitol", "еритритол|erythritol", "ацесулфам|acesulfame", "сукралоза|sucralose", "захарин(?!\\p{L})|saccharin", "стевиол|steviol",
-            "моно- ?и ?диглицериди|mono- and diglycerides", "натриеви фосфати|sodium phosphates?", "калциеви фосфати|calcium phosphates?"};
+            "моно- ?и ?диглицериди|mono- and diglycerides", "натриеви фосфати|sodium phosphates?", "калциеви фосфати|calcium phosphates?",
+            "(?<!\\p{L})blue (?:no\\.? ?)?1(?!\\d)|brilliant blue fcf", "(?<!\\p{L})blue (?:no\\.? ?)?2(?!\\d)|indigo carmine", "(?<!\\p{L})red (?:no\\.? ?)?3(?!\\d)|erythrosine",
+            "(?<!\\p{L})green (?:no\\.? ?)?3(?!\\d)|fast green", "citrus red", "калиев бромат|potassium bromate|bromated flour", "пропилпарабен|propylparaben", "метилпарабен|methylparaben",
+            "бромирано растително масло|brominated vegetable oil", "азодикарбонамид|azodicarbonamide"};
     private static final int[] CODES = {250, 249, 251, 252, 171, 102, 104, 110, 122, 124, 129, 220, 223, 951, 338, 450, 451, 452,
-            322, 330, 500, 503, 300, 270, 202, 200, 211, 621, 415, 412, 440, 407, 282, 509, 965, 420, 967, 968, 950, 955, 954, 960, 471, 339, 341};
+            322, 330, 500, 503, 300, 270, 202, 200, 211, 621, 415, 412, 440, 407, 282, 509, 965, 420, 967, 968, 950, 955, 954, 960, 471, 339, 341,
+            133, 132, 127, 143, 121, 924, 216, 218, 443, 927};
+
+    private static final Pattern INS = Pattern.compile("(?<!\\p{L})ins\\s?(\\d{3,4})(?!\\d)", FLAGS);
+    private static final Pattern CLASS = Pattern.compile("(?<!\\p{L})(?:colou?rs?|colou?ring|preservatives?|emulsifiers?|thickeners?|antioxidants?|acidity regulators?|flavou?r enhancers?|stabili[sz]ers?"
+            + "|raising agents?|sweeteners?|humectants?|food acids?|mineral salts?|gelling agents?|anti-?caking agents?|firming agents?|glazing agents?|vegetable gums?|acids?)\\s*[(\\[]([^()\\[\\]]{3,80})[)\\]]", FLAGS);
 
     /** „Може да съдържа следи от…“ не е съставка. */
     private static final String MAYBE = "(?<!\\p{L})(?:може да съдържа|may contain|puede contener|pode conter|peut contenir|pu[oò] contenere|mo[zż]e zawiera[cć]|poate con[tțţ]ine|m[uůú][zž]e obsahovat|m[oô][zž]e obsahova[tť]|mo[zž]e sadr[zž]avati|lahko vsebuje"
@@ -45,6 +53,17 @@ final class LabelText {
             if (Pattern.compile(NAMES[i]).matcher(value).find()) codes.add(CODES[i]);
         }
         Foreign.codes(value, codes);
+        // Номерата по Codex (INS) без „E“: „INS 202“ или „Colour (102, 133)“, както в Азия, Австралия, Америка и Африка.
+        Matcher ins = INS.matcher(value);
+        while (ins.find()) codes.add(Integer.parseInt(ins.group(1)));
+        Matcher group = CLASS.matcher(value);
+        while (group.find()) {
+            Matcher number = Pattern.compile("(?<![\\d.,%])(\\d{3,4})[a-z]?(?![\\d%]|[.,]\\d|\\s?(?:g|mg|ml|%)(?!\\p{L}))").matcher(group.group(1));
+            while (number.find()) {
+                int code = Integer.parseInt(number.group(1));
+                if (code >= 100 && code <= 1599) codes.add(code);
+            }
+        }
         return codes;
     }
 
