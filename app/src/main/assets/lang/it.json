@@ -90,7 +90,6 @@
 "Всеки продукт започва от": "Ogni prodotto parte da",
 "Съставка с висок риск: най-малко": "Ingrediente ad alto rischio: almeno",
 "Крайна оценка": "Punteggio finale",
-"0 е най-добре, 100 е най-зле. „Добър избор“ пише само до 25 точки, ако няма рискови съставки, нищо не добавя 10 или повече точки и солта е до 1 г на 100 г.": "0 è il migliore, 100 è il peggiore. «Buona scelta» appare solo fino a 25 punti, se non ci sono ingredienti a rischio, nulla aggiunge 10 o più punti e il sale non supera 1 g per 100 g.",
 "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.": "Punti aggiunti: grassi trans 40, biossido di titanio 30, nitriti 25, carne lavorata 25, molto sale 15, nitrati 15, molti grassi saturi 15, molti zuccheri 10, olio di palma 10, coloranti sintetici 10, solfiti 10, alimento ultraprocessato 10, fosfati 7, sorbati 5, aspartame 5. Quantità medie di sale, grassi o zuccheri aggiungono la metà. Il totale non supera mai 100.",
 "Точките са избор на приложението според известния риск, не са официален стандарт.": "I punti sono una scelta dell'app in base ai rischi noti, non uno standard ufficiale.",
 "Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.": "Calorie, zuccheri, grassi saturi e sale abbassano il punteggio. Proteine, fibre, frutta e verdura lo alzano.",
@@ -121,5 +120,6 @@
 "Данните може да са грешни или остарели, а производителят може да е сменил състава. Винаги важи етикетът на опаковката.": "I dati possono essere errati o non aggiornati e il produttore può aver cambiato la ricetta. Vale sempre l'etichetta sulla confezione.",
 "Съобщи за грешка": "Segnala un errore",
 "Условия за ползване": "Condizioni d'uso",
-"Оценката е мнение по наш метод, а не твърдение, че продуктът е опасен.": "Il punteggio è un'opinione secondo il nostro metodo, non un'affermazione che il prodotto sia pericoloso."
+"Оценката е мнение по наш метод, а не твърдение, че продуктът е опасен.": "Il punteggio è un'opinione secondo il nostro metodo, non un'affermazione che il prodotto sia pericoloso.",
+"0 е най-добре, 100 е най-зле.": "0 è il migliore, 100 è il peggiore."
 }

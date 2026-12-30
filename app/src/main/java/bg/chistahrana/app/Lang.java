@@ -180,8 +180,7 @@ final class Lang {
         ENGLISH.put("Всеки продукт започва от", "Every product starts at");
         ENGLISH.put("Съставка с висок риск: най-малко", "High-risk ingredient: at least");
         ENGLISH.put("Крайна оценка", "Final score");
-        ENGLISH.put("0 е най-добре, 100 е най-зле. „Добър избор“ пише само до 25 точки, ако няма рискови съставки, нищо не добавя 10 или повече точки и солта е до 1 г на 100 г.",
-                "0 is best, 100 is worst. “Good choice” appears only up to 25 points, if there are no ingredients of concern, nothing adds 10 or more points and salt is at most 1 g per 100 g.");
+        ENGLISH.put("0 е най-добре, 100 е най-зле.", "0 is best, 100 is worst.");
         ENGLISH.put("Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",
                 "Points added: trans fats 40, titanium dioxide 30, nitrites 25, processed meat 25, high salt 15, nitrates 15, high saturated fat 15, high sugar 10, palm oil 10, synthetic colours 10, sulphites 10, ultra-processed food 10, phosphates 7, sorbates 5, aspartame 5. Medium amounts of salt, fat or sugar add half. The total never exceeds 100.");
         ENGLISH.put("Точките са избор на приложението според известния риск, не са официален стандарт.", "The points are this app's own choice based on known risk, not an official standard.");

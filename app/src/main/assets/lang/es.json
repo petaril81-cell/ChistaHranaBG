@@ -90,7 +90,6 @@
 "Всеки продукт започва от": "Todos los productos empiezan en",
 "Съставка с висок риск: най-малко": "Ingrediente de alto riesgo: al menos",
 "Крайна оценка": "Puntuación final",
-"0 е най-добре, 100 е най-зле. „Добър избор“ пише само до 25 точки, ако няма рискови съставки, нищо не добавя 10 или повече точки и солта е до 1 г на 100 г.": "0 es lo mejor, 100 es lo peor. «Buena elección» aparece solo hasta 25 puntos, si no hay ingredientes de riesgo, nada suma 10 puntos o más y la sal no pasa de 1 g por 100 g.",
 "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.": "Puntos que se suman: grasas trans 40, dióxido de titanio 30, nitritos 25, carne procesada 25, mucha sal 15, nitratos 15, muchas grasas saturadas 15, mucho azúcar 10, aceite de palma 10, colorantes sintéticos 10, sulfitos 10, alimento ultraprocesado 10, fosfatos 7, sorbatos 5, aspartamo 5. Una cantidad media de sal, grasas o azúcar suma la mitad. El total nunca pasa de 100.",
 "Точките са избор на приложението според известния риск, не са официален стандарт.": "Los puntos son decisión de la aplicación según el riesgo conocido, no una norma oficial.",
 "Калориите, захарите, наситените мазнини и солта свалят оценката. Белтъчините, фибрите, плодовете и зеленчуците я вдигат.": "Las calorías, los azúcares, las grasas saturadas y la sal bajan la puntuación. Las proteínas, la fibra, las frutas y las verduras la suben.",
@@ -121,5 +120,6 @@
 "Данните може да са грешни или остарели, а производителят може да е сменил състава. Винаги важи етикетът на опаковката.": "Los datos pueden ser erróneos o estar anticuados, y el fabricante puede haber cambiado la receta. Siempre prevalece la etiqueta del envase.",
 "Съобщи за грешка": "Informar de un error",
 "Условия за ползване": "Condiciones de uso",
-"Оценката е мнение по наш метод, а не твърдение, че продуктът е опасен.": "La puntuación es una opinión según nuestro método, no una afirmación de que el producto sea peligroso."
+"Оценката е мнение по наш метод, а не твърдение, че продуктът е опасен.": "La puntuación es una opinión según nuestro método, no una afirmación de que el producto sea peligroso.",
+"0 е най-добре, 100 е най-зле.": "0 es lo mejor, 100 es lo peor."
 }

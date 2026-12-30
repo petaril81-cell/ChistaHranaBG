@@ -74,6 +74,52 @@ final class Table {
         return Pattern.compile("(?<!\\p{L})(?:" + words + ")(?!\\p{L})" + (roots == null ? "" : "|" + roots), FLAGS);
     }
 
+    private static final int[] SEQUENCE = {ENERGY, FAT, SATURATED, CARBS, SUGARS, FIBRE, PROTEINS, SALT};
+
+    /**
+     * Неразчетени надписи между два разчетени: таблицата е в обичайния ред, затова, ако липсващите редове са точно толкова,
+     * колкото са неразчетените надписи между тях, те получават имената си по реда (често при извити опаковки).
+     */
+    private static void guess(List<Place> labels, List<Ocr.Cell> unknown, double ux, double uy, double center, double height) {
+        List<Place> known = new ArrayList<>();
+        for (Place label : labels) if (order(label.type) >= 0) known.add(label);
+        List<Place> added = new ArrayList<>();
+        for (int i = 0; i + 1 < known.size(); i++) {
+            Place a = known.get(i);
+            Place b = known.get(i + 1);
+            int gap = order(b.type) - order(a.type) - 1;
+            if (gap <= 0 || gap > 4) continue;
+            List<Place> between = new ArrayList<>();
+            for (Ocr.Cell cell : unknown) {
+                double half = cell.width / 2;
+                double across = -cell.x * uy + cell.y * ux + half * (cell.uy * ux - cell.ux * uy);
+                double along = cell.x * ux + cell.y * uy;
+                if (across <= a.across + 0.5 * height || across >= b.across - 0.5 * height || along > center - height) continue;
+                Place place = new Place();
+                place.cell = cell;
+                place.across = across;
+                between.add(place);
+            }
+            Collections.sort(between, (p, q) -> Double.compare(p.across, q.across));
+            for (int k = between.size() - 1; k > 0; k--) {
+                if (between.get(k).across - between.get(k - 1).across < 0.5 * height) between.remove(k);
+            }
+            if (between.size() != gap) continue;
+            for (int k = 0; k < gap; k++) {
+                between.get(k).type = SEQUENCE[order(a.type) + 1 + k];
+                added.add(between.get(k));
+            }
+        }
+        if (added.isEmpty()) return;
+        labels.addAll(added);
+        Collections.sort(labels, (p, q) -> Double.compare(p.across, q.across));
+    }
+
+    private static int order(int type) {
+        for (int i = 0; i < SEQUENCE.length; i++) if (SEQUENCE[i] == type) return i;
+        return -1;
+    }
+
     /** „Захар, сол, чесън“ над таблицата е ред от съставките, щом същото име го има и под енергията. */
     private static boolean outside(Place label, List<Place> labels) {
         Place energy = null;
@@ -168,6 +214,7 @@ final class Table {
     static double[] read(List<Ocr.Cell> cells, Probe probe) throws Exception {
         List<Place> labels = new ArrayList<>();
         List<Place> values = new ArrayList<>();
+        List<Ocr.Cell> unknown = new ArrayList<>();
         double ux = 0;
         double uy = 0;
         for (Ocr.Cell cell : cells) {
@@ -186,7 +233,10 @@ final class Table {
                 }
             }
             if (type < 0 && WHICH.matcher(text).find()) type = OF_WHICH;
-            if (type < 0) continue;
+            if (type < 0) {
+                if (text.trim().length() >= 3 && text.length() <= 40 && !text.matches(".*\\d.*")) unknown.add(cell);
+                continue;
+            }
             // „…мляко, вода, сол, млечни закваски…“ е от съставките, а не ред в таблицата.
             if (type == SALT && text.indexOf(',') >= 0 && text.trim().length() > 12) continue;
             Place label = new Place();
@@ -246,6 +296,7 @@ final class Table {
             label.across = -label.cell.x * uy + label.cell.y * ux + half * (label.cell.uy * ux - label.cell.ux * uy);
         }
         Collections.sort(labels, (a, b) -> Double.compare(a.across, b.across));
+        guess(labels, unknown, ux, uy, center, height);
         Collections.sort(column, (a, b) -> Double.compare(a.across, b.across));
         // Името може да се повтаря на другите езици под първото: важи най-горното.
         List<Place> rows = new ArrayList<>();
@@ -306,6 +357,8 @@ final class Table {
         // и печели свързването, при което сметката с енергията излиза.
         double least = Double.MAX_VALUE;
         double[] best = null;
+        List<double[]> reads = new ArrayList<>();
+        List<Double> totals = new ArrayList<>();
         List<List<Place>> variants = new ArrayList<>();
         variants.add(grams);
         Place last = column.get(column.size() - 1);
@@ -344,6 +397,10 @@ final class Table {
                 }
                 double[] total = {1.8 * cost[0] + 0.15 * Math.abs(shift) / line};
                 double[] read = resolve(variant, matched, result[ENERGY], units, total);
+                if (read != null) {
+                    reads.add(read);
+                    totals.add(total[0]);
+                }
                 if (total[0] < least - 1e-9) {
                     least = total[0];
                     best = read;
@@ -351,6 +408,13 @@ final class Table {
             }
         }
         if (best == null) return result;
+        // При почти еднакво сигурни подреждания по-вярно е това, при което енергията излиза по-точно.
+        if (!Double.isNaN(best[ENERGY]) && sound(best) == 2) {
+            for (int i = 0; i < reads.size(); i++) {
+                double[] other = reads.get(i);
+                if (totals.get(i) <= least + 0.5 && sound(other) == 2 && off(other) < off(best) - 0.3) best = other;
+            }
+        }
         // Под 1 г „белтъци“ без друга сол накрая е самата сол, преместена с ред.
         if (best[PROTEINS] > 0 && best[PROTEINS] < 1 && (Double.isNaN(best[SALT]) || best[SALT] == best[PROTEINS]) && best[ENERGY] > 800) {
             best[SALT] = best[PROTEINS];

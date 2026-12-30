@@ -289,12 +289,16 @@ public class MainActivity extends Activity {
         }
         JSONObject values = label.getJSONObject("nutriments");
         JSONObject known = product.optJSONObject("nutriments");
+        // Цяла таблица от новата снимка е по-вярна от частичните прочити преди нея: тогава новите числа остават.
+        boolean whole = label.optBoolean("from_photo") && values.has("sugars_100g") && values.has("saturated-fat_100g")
+                && values.has("salt_100g") && values.has("energy-kj_100g") && values.has("proteins_100g");
         if (known != null) {
             for (Iterator<String> keys = known.keys(); keys.hasNext(); ) {
                 String key = keys.next();
                 // Невъзможна сол в базата не измества прочетената от опаковката.
                 if (key.equals("salt_100g") && values.has(key) && Nutrition.wrongSalt(known.optDouble(key), list(product, "categories_tags"),
                         string(product, "product_name") + " " + string(product, "product_name_bg"))) continue;
+                if (whole && values.has(key)) continue;
                 values.put(key, known.get(key));
             }
         }
@@ -445,9 +449,11 @@ public class MainActivity extends Activity {
                         JSONObject product = new JSONObject(known.toString());
                         JSONObject fresh = new JSONObject(table.getJSONObject("nutriments").toString());
                         merge(product, table);
-                        // Таблицата е снимана нарочно: новите числа заменят старите, а липсващите остават от преди.
+                        // Таблицата е снимана нарочно: цялата нова таблица заменя старите числа. Частичната само допълва
+                        // липсващите, за да се сглоби таблицата от две снимки на извита опаковка.
                         JSONObject values = product.getJSONObject("nutriments");
-                        for (Iterator<String> keys = fresh.keys(); wantsTable && keys.hasNext(); ) {
+                        boolean whole = label.values() >= 5;
+                        for (Iterator<String> keys = fresh.keys(); wantsTable && whole && keys.hasNext(); ) {
                             String key = keys.next();
                             values.put(key, fresh.get(key));
                         }
@@ -533,7 +539,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/6.8 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/6.9 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -777,7 +783,7 @@ public class MainActivity extends Activity {
         for (Score.Item item : score.other) detail(details, item.name + (item.reason.isEmpty() ? "" : ": " + item.reason), "+" + item.points, RED);
         if (score.capped) detail(details, Lang.t("Съставка с висок риск: най-малко"), "51", RED);
         detail(details, Lang.t("Крайна оценка"), String.valueOf(score.value), RED);
-        for (String line : new String[]{"0 е най-добре, 100 е най-зле. „Добър избор“ пише само до 25 точки, ако няма рискови съставки, нищо не добавя 10 или повече точки и солта е до 1 г на 100 г.",
+        for (String line : new String[]{"0 е най-добре, 100 е най-зле.",
                 "Колко се добавя: трансмазнини 40, титанов диоксид 30, нитрити 25, преработено месо 25, много сол 15, нитрати 15, много наситени мазнини 15, "
                 + "много захар 10, палмово масло 10, синтетични оцветители 10, сулфити 10, ултрапреработена храна 10, фосфати 7, сорбати 5, аспартам 5. "
                 + "При средно количество сол, мазнини или захар се добавя половината. Сборът не минава 100.",

@@ -26,6 +26,8 @@ final class Ocr {
 
     /** Ред от текст: център, посока на писане и размери в пиксели от снимката. */
     private static final class Line {
+        /** Над 1 разтегля текста настрани: тясно изписаните запетаи тогава се виждат. */
+        double stretch = 1;
         double x;
         double y;
         double ux;
@@ -301,6 +303,15 @@ final class Ocr {
                 }
             }
         }
+        if (!finished && guide.nutrition(text(seen))) {
+            // Числата вдясно на таблицата често са отделни малки парчета, особено на извита опаковка.
+            List<Line> rest = new ArrayList<>();
+            for (Line line : lines) if (!seen.contains(line) && line.width < 8 * line.height && line.width > 0.5 * line.height) rest.add(line);
+            if (rest.size() <= 40) {
+                recognizeAll(rest);
+                seen.addAll(rest);
+            }
+        }
         if (!attempt.found) attempt.lines = seen;
         attempt.result.blocks = blocks.toString();
         attempt.ingredients = guide.ingredients(attempt.result.blocks);
@@ -320,6 +331,18 @@ final class Ocr {
         line.width = width;
         line.height = height;
         recognize(line, enhance, 0);
+        if (line.text.trim().matches("\\d{2}\\s?[gг9]")) {
+            // „1,3g“ в тесен шрифт се чете като „13g“: разтеглен, текстът показва запетаята.
+            String text = line.text;
+            double confidence = line.confidence;
+            line.stretch = 1.7;
+            recognize(line, enhance, 0);
+            String digits = line.text.replaceAll("[^\\d]", "");
+            if (!line.text.matches(".*\\d[.,]\\d.*") || !text.replaceAll("[^\\d]", "").startsWith(digits.substring(0, Math.min(2, digits.length())))) {
+                line.text = text;
+                line.confidence = confidence;
+            }
+        }
         return new Cell(line);
     }
 
@@ -702,7 +725,7 @@ final class Ocr {
     /** При enhance контрастът се опъва, а ръбовете се изострят. part > 0 чете само средата: толкова височини на реда. */
     private void recognize(Line line, boolean enhance, int part) throws Exception {
         double length = part > 0 ? Math.min(line.width, part * line.height) : line.width;
-        int w = (int) Math.max(16, Math.min(MAX_LINE_WIDTH, Math.round(length * LINE_HEIGHT / line.height)));
+        int w = (int) Math.max(16, Math.min(MAX_LINE_WIDTH, Math.round(length * LINE_HEIGHT / line.height * line.stretch)));
         double stepX = length / w;
         double stepY = line.height / LINE_HEIGHT;
         double[] bends = new double[w];
