@@ -67,6 +67,24 @@ public class MainActivity extends Activity {
     private static final int YELLOW = Color.rgb(245, 197, 0);
     private static final int BLUE = Color.rgb(25, 103, 210);
     private static final int PALE_GREEN = Color.rgb(183, 228, 199);
+
+    private static int blend(int from, int to, double share) {
+        double t = Math.max(0, Math.min(1, share));
+        return Color.rgb((int) Math.round(Color.red(from) + (Color.red(to) - Color.red(from)) * t),
+                (int) Math.round(Color.green(from) + (Color.green(to) - Color.green(from)) * t),
+                (int) Math.round(Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t));
+    }
+
+    /** Плавно от светлия през наситения до тъмния цвят. */
+    private static int shade(int light, int middle, int dark, double share) {
+        return share < 0.5 ? blend(light, middle, share * 2) : blend(middle, dark, share * 2 - 1);
+    }
+
+    /** Бял текст върху тъмен фон, тъмен текст върху светъл. */
+    private static int onColor(int background) {
+        double light = 0.299 * Color.red(background) + 0.587 * Color.green(background) + 0.114 * Color.blue(background);
+        return light < 150 ? Color.WHITE : Color.rgb(28, 45, 38);
+    }
     private static final int RED = Color.rgb(200, 50, 40);
     private static final int TEXT = Color.rgb(28, 45, 38);
     private static final int MUTED = Color.rgb(96, 110, 103);
@@ -539,7 +557,7 @@ public class MainActivity extends Activity {
         try {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
-            connection.setRequestProperty("User-Agent", "PureFood/6.10 (Android)");
+            connection.setRequestProperty("User-Agent", "PureFood/6.11 (Android)");
             int code = connection.getResponseCode();
             if (code == 404) return null;
             if (code != 200) throw new IOException("HTTP " + code);
@@ -758,10 +776,11 @@ public class MainActivity extends Activity {
         heading.setGravity(Gravity.CENTER);
         heading.setPadding(0, 0, 0, dp(10));
         card.addView(heading);
-        TextView number = text(String.valueOf(score.value), 60, Color.WHITE, true);
+        // По-високата оценка за риск е по-тъмно червена, по-ниската – по-светло червена.
+        int risk = shade(Color.rgb(250, 185, 175), Color.rgb(222, 52, 40), Color.rgb(110, 6, 6), score.value / 100.0);
+        TextView number = text(String.valueOf(score.value), 60, onColor(risk), true);
         number.setGravity(Gravity.CENTER);
-        // Двете оценки имат постоянен цвят, за да се различават.
-        number.setBackground(round(RED, 70));
+        number.setBackground(round(risk, 70));
         card.addView(number, new LinearLayout.LayoutParams(dp(140), dp(140)));
         // Казва се само доброто: за останалите говорят числото и списъкът.
         if (score.good() && !guessed) {
@@ -868,9 +887,11 @@ public class MainActivity extends Activity {
         heading.setGravity(Gravity.CENTER);
         heading.setPadding(0, 0, 0, dp(10));
         card.addView(heading);
-        TextView number = text(String.valueOf(nutrition.value), 60, TEXT, true);
+        // По-високата полезност е по-тъмно зелена, по-ниската – по-светло зелена.
+        int useful = shade(Color.rgb(216, 242, 224), Color.rgb(72, 170, 110), Color.rgb(14, 88, 48), nutrition.value / 100.0);
+        TextView number = text(String.valueOf(nutrition.value), 60, onColor(useful), true);
         number.setGravity(Gravity.CENTER);
-        number.setBackground(round(PALE_GREEN, 70));
+        number.setBackground(round(useful, 70));
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(140), dp(140));
         size.bottomMargin = dp(10);
         card.addView(number, size);
